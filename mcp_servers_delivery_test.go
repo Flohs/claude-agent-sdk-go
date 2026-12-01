@@ -218,7 +218,7 @@ func TestInitialize_McpServersDelivery(t *testing.T) {
 		if !errors.As(err, &connErr) {
 			t.Fatalf("err = %v, want *ConnectionError", err)
 		}
-		if !strings.Contains(err.Error(), "too old") || !strings.Contains(err.Error(), "2.1.200") || !strings.Contains(err.Error(), "McpServersDelivery") {
+		if !strings.Contains(err.Error(), "too old") || !strings.Contains(err.Error(), "2.1.200") || !strings.Contains(err.Error(), "McpServersDelivery") || !strings.Contains(err.Error(), "2.1.326") {
 			t.Errorf("err = %q", err)
 		}
 	})
@@ -232,4 +232,37 @@ func TestInitialize_McpServersDelivery(t *testing.T) {
 			t.Errorf("mcpServers = %v, want absent", req["mcpServers"])
 		}
 	})
+}
+
+func TestMcpAwaitInitializeExitHint(t *testing.T) {
+	const unknown = "error: unknown option '--await-initialize'"
+	initOpts := &Options{McpServers: deliveryTestServers(), McpServersDelivery: McpServersDeliveryInitialize}
+
+	hint := mcpAwaitInitializeExitHint(initOpts, unknown)
+	for _, want := range []string{"2.1.326", "McpServersDelivery", `"argv"`} {
+		if !strings.Contains(hint, want) {
+			t.Errorf("hint = %q, want it to mention %q", hint, want)
+		}
+	}
+
+	err := &ProcessError{SDKError: SDKError{Message: "Command failed" + hint}, Stderr: unknown}
+	if !strings.HasPrefix(err.Error(), "Command failed. McpServersDelivery") {
+		t.Errorf("ProcessError = %q", err)
+	}
+
+	cases := map[string]struct {
+		opts   *Options
+		stderr string
+	}{
+		"other exit":           {initOpts, "error: something else"},
+		"argv delivery":        {&Options{McpServers: deliveryTestServers()}, unknown},
+		"only sdk servers":     {&Options{McpServers: map[string]McpServerConfig{"sdk": &McpSdkServerConfig{Name: "sdk"}}, McpServersDelivery: McpServersDeliveryInitialize}, unknown},
+		"plugin delivery only": {&Options{PluginDelivery: "initialize"}, unknown},
+		"nil options":          {nil, unknown},
+	}
+	for name, tc := range cases {
+		if got := mcpAwaitInitializeExitHint(tc.opts, tc.stderr); got != "" {
+			t.Errorf("%s: hint = %q, want empty", name, got)
+		}
+	}
 }

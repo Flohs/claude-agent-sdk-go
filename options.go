@@ -694,37 +694,40 @@ type Options struct {
 	SystemPromptFile string
 	// McpServers maps server names to their config. Use map[string]McpServerConfig or a string/path.
 	//
-	// Servers that Claude Code runs or connects to (stdio, SSE, HTTP) reach it
-	// on its command line unless McpServersDelivery is
-	// McpServersDeliveryInitialize; see that option's deprecation notice.
+	// See McpServersDelivery for how the servers that Claude Code runs or
+	// connects to (stdio, SSE, HTTP) reach it.
 	McpServers any // map[string]McpServerConfig | string | nil
 	// McpServersDelivery controls how the McpServers that Claude Code runs or
 	// connects to (stdio, SSE, HTTP) reach it. In-process SDK servers
 	// (*McpSdkServerConfig) are not affected.
 	//
-	//   - McpServersDeliveryArgv ("argv", the default; empty behaves the
-	//     same): sent in one --mcp-config flag. Works with any Claude Code
-	//     version, but puts server Env and Headers on the command line, which
-	//     other users of the machine can read.
+	//   - McpServersDeliveryArgv ("argv", the Go SDK's default; empty
+	//     behaves the same): sent in one --mcp-config flag. Works with any
+	//     Claude Code version, but puts server Env and Headers on the
+	//     command line, where other users of the machine can read them.
 	//   - McpServersDeliveryInitialize ("initialize"): sent over stdin in the
 	//     initialize control request, with the CLI started with
 	//     --await-initialize, so Env and Headers stay off the command line.
-	//     Connect waits for Claude Code's answer, and an error answer fails
-	//     it. Requires Claude Code 2.1.261 or newer; an older binary exits at
-	//     startup with an unknown-option error, or answers initialize without
-	//     "mcp_servers_applied", in which case Connect fails with a
-	//     *ConnectionError naming this option. Client.GetServerInfo's
-	//     "mcp_servers_applied" key is true when Claude Code took the servers
-	//     at launch, which does not mean each one connected.
+	//     Connect waits for Claude Code's answer, and fails if Claude Code
+	//     fails to start or is too old to read them. Requires Claude Code
+	//     2.1.326 or newer: an older binary exits at startup with an
+	//     unknown-option error (the *ProcessError then names this option),
+	//     or answers initialize without "mcp_servers_applied", in which case
+	//     Connect fails with a *ConnectionError naming this option.
+	//     Client.GetServerInfo's "mcp_servers_applied" key is true when
+	//     Claude Code took the servers at launch, which does not mean each
+	//     one connected; on false the session may run without them, and a
+	//     warning is written to stderr. Claude Code does not pass them on to
+	//     Claude Code processes it starts, such as a background session.
 	//
 	// McpServers given as a string (a JSON document or file path), and a
 	// launch whose ExtraArgs include "sdk-url", always use --mcp-config.
 	//
-	// Deprecation notice: sending these servers on the command line is
-	// deprecated upstream, and a future release changes the default to
-	// "initialize". Set "initialize" once the Claude Code you start is new
-	// enough, or set "argv" to stay on the command line. Port of TypeScript
-	// SDK v0.3.326.
+	// The TypeScript SDK made "initialize" its default in v0.3.333, since it
+	// ships a Claude Code new enough to read it. The Go SDK starts whichever
+	// Claude Code is installed, so it keeps "argv" as the default; set
+	// "initialize" once the Claude Code you start is 2.1.326 or newer. Port
+	// of TypeScript SDK v0.3.326 and v0.3.333.
 	McpServersDelivery McpServersDelivery
 	// PermissionMode controls tool execution permissions. Used as the fallback
 	// for tools not matched by AllowedTools or DisallowedTools.
@@ -1029,10 +1032,10 @@ type McpServersDelivery string
 
 const (
 	// McpServersDeliveryArgv sends the servers in one --mcp-config flag (the
-	// default).
+	// Go SDK's default).
 	McpServersDeliveryArgv McpServersDelivery = "argv"
 	// McpServersDeliveryInitialize sends the servers over stdin in the
-	// initialize control request.
+	// initialize control request. Requires Claude Code 2.1.326 or newer.
 	McpServersDeliveryInitialize McpServersDelivery = "initialize"
 )
 
