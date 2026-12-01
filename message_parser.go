@@ -739,6 +739,7 @@ func parseToolProgressMessage(data map[string]any) (*ToolProgressMessage, error)
 		SessionID:       stringField(data, "session_id"),
 		Heartbeat:       boolField(data, "heartbeat"),
 		SubagentType:    stringField(data, "subagent_type"),
+		Description:     stringField(data, "description"),
 	}
 
 	if v, ok := data["elapsed_time_seconds"].(float64); ok {
