@@ -2304,6 +2304,11 @@ type ToolProgressMessage struct {
 	// SubagentRetry is populated when the CLI is currently retrying a
 	// subagent launch after a failure. Nil when no retry is in progress.
 	SubagentRetry *SubagentRetryInfo `json:"subagent_retry,omitempty"`
+	// Description is a description of the tool call this progress report
+	// belongs to, when Claude Code sends one. Empty when not provided.
+	// The TypeScript SDK leaves its meaning undocumented. Port of
+	// TypeScript SDK v0.3.333.
+	Description string `json:"description,omitempty"`
 }
 
 func (ToolProgressMessage) messageMarker() {}

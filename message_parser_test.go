@@ -1157,6 +1157,7 @@ func TestParseMessage_ToolProgress(t *testing.T) {
 		"session_id":           "sess-tp-1",
 		"heartbeat":            true,
 		"subagent_type":        "general-purpose",
+		"description":          "Searching the codebase",
 		"subagent_retry": map[string]any{
 			"agent_id":       "agent-1",
 			"attempt":        2,
@@ -1202,6 +1203,9 @@ func TestParseMessage_ToolProgress(t *testing.T) {
 	}
 	if tp.SubagentType != "general-purpose" {
 		t.Errorf("expected SubagentType 'general-purpose', got %s", tp.SubagentType)
+	}
+	if tp.Description != "Searching the codebase" {
+		t.Errorf("expected Description 'Searching the codebase', got %s", tp.Description)
 	}
 	if tp.SubagentRetry == nil {
 		t.Fatal("expected non-nil SubagentRetry")
@@ -1266,6 +1270,9 @@ func TestParseMessage_ToolProgress_Minimal(t *testing.T) {
 	}
 	if tp.SubagentType != "" {
 		t.Errorf("expected empty SubagentType, got %s", tp.SubagentType)
+	}
+	if tp.Description != "" {
+		t.Errorf("expected empty Description, got %s", tp.Description)
 	}
 	if tp.SubagentRetry != nil {
 		t.Errorf("expected nil SubagentRetry, got %v", tp.SubagentRetry)
