@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [4.12.0] - 2026-12-01
+
 ### Added
 
 - `ToolProgressMessage.Description`: the `description` a `tool_progress` message can now carry for the tool call it reports on (upstream leaves it undocumented); empty when Claude Code sends none. Port of TypeScript SDK v0.3.333 (found by diffing the npm `sdk.d.ts` for v0.3.332 → v0.3.333); Python SDK v0.2.189 has no equivalent. ([#914](https://github.com/Flohs/claude-agent-sdk-go/issues/914))
