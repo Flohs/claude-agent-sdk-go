@@ -6,6 +6,14 @@
 
 - `ToolProgressMessage.Description`: the `description` a `tool_progress` message can now carry for the tool call it reports on (upstream leaves it undocumented); empty when Claude Code sends none. Port of TypeScript SDK v0.3.333 (found by diffing the npm `sdk.d.ts` for v0.3.332 → v0.3.333); Python SDK v0.2.189 has no equivalent. ([#914](https://github.com/Flohs/claude-agent-sdk-go/issues/914))
 
+### Changed
+
+- `Options.McpServersDelivery`: when Claude Code exits with `unknown option '--await-initialize'` and MCP servers were sent with `McpServersDeliveryInitialize`, the `*ProcessError` message now says that this option needs Claude Code 2.1.326 or newer and that `McpServersDeliveryArgv` keeps the servers on the command line. The docs now also say that on `mcp_servers_applied` false the session may run without the servers, and that Claude Code does not pass them on to processes it starts, such as a background session. The TypeScript SDK now defaults to `"initialize"` and no longer warns about `"argv"`; the Go SDK, which starts whichever Claude Code is installed, keeps `"argv"` as its default. Port of TypeScript SDK v0.3.333 (found by diffing the npm `sdk.d.ts` and `sdk.mjs` for v0.3.332 → v0.3.333); Python SDK v0.2.189 has no equivalent. ([#916](https://github.com/Flohs/claude-agent-sdk-go/issues/916))
+
+### Fixed
+
+- `Options.McpServersDelivery` and the `*ConnectionError` that `Connect` returns when Claude Code is too old to read MCP servers from the initialize request named Claude Code 2.1.261 as the minimum for `McpServersDeliveryInitialize`; it is 2.1.326. Port of TypeScript SDK v0.3.333; Python SDK v0.2.189 has no equivalent. ([#916](https://github.com/Flohs/claude-agent-sdk-go/issues/916))
+
 ## [4.11.0] - 2026-11-25
 
 ### Added

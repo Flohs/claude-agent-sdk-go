@@ -1103,7 +1103,7 @@ func (q *query) checkMcpServersApplied(response map[string]any, first bool) erro
 			version = " (version " + v + ")"
 		}
 		return &ConnectionError{SDKError: SDKError{Message: "This Claude Code" + version + " is too old to read MCP servers from the initialize request, so it started without them. " +
-			"Update the Claude Code you start (Options.CLIPath) to 2.1.261 or newer, or set McpServersDelivery to \"argv\", " +
+			"Update the Claude Code you start (Options.CLIPath) to 2.1.326 or newer, or set McpServersDelivery to \"argv\", " +
 			"which puts the servers' Env and Headers on Claude Code's command line, where other users of the machine can read them."}}
 	}
 	if first && !applied {

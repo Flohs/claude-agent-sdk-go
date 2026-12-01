@@ -403,7 +403,7 @@ func (t *SubprocessTransport) ReadMessages(ctx context.Context) <-chan map[strin
 					code := exitErr.ExitCode()
 					stderrTail := t.stderrBuf.tail()
 					procErr := &ProcessError{
-						SDKError: SDKError{Message: "Command failed"},
+						SDKError: SDKError{Message: "Command failed" + mcpAwaitInitializeExitHint(t.options, stderrTail)},
 						ExitCode: &code,
 						Stderr:   stderrTail,
 					}
@@ -1299,6 +1299,22 @@ func rejectWindowsCmdMetacharactersForGOOS(goos, optionName, value string) error
 			"command line (%s or CR/LF)",
 		optionName, value, windowsCmdMetacharacters,
 	)}}
+}
+
+// mcpAwaitInitializeExitHint explains a CLI exit caused by
+// McpServersDelivery "initialize" on a Claude Code too old to know
+// --await-initialize, or returns "" for any other exit. Port of
+// TypeScript SDK v0.3.333.
+func mcpAwaitInitializeExitHint(opts *Options, stderrTail string) string {
+	if opts == nil || !strings.Contains(stderrTail, "unknown option '--await-initialize'") {
+		return ""
+	}
+	if _, viaInit := splitMcpServersForDelivery(opts); len(viaInit) == 0 {
+		return ""
+	}
+	return ". McpServersDelivery \"initialize\" sends MCP servers over stdin (--await-initialize), " +
+		"which needs Claude Code 2.1.326 or newer: update the Claude Code you start, or set " +
+		"McpServersDelivery to \"argv\", which puts the servers' Env and Headers on its command line"
 }
 
 var versionRegexp = regexp.MustCompile(`^([0-9]+\.[0-9]+\.[0-9]+)`)
