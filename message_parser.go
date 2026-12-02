@@ -386,6 +386,7 @@ func parseSystemMessage(data map[string]any) (Message, error) {
 			Ambient:         optionalBoolField(data, "ambient"),
 			ResourceLinks:   parseMcpResourceLinks(data["resource_links"]),
 			RunID:           stringField(data, "run_id"),
+			DurationMs:      optionalIntField(data, "duration_ms"),
 		}, nil
 
 	case "api_retry":
