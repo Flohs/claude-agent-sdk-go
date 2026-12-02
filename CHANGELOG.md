@@ -6,6 +6,10 @@
 
 - `TaskNotificationMessage.DurationMs`: how long a shell task's command ran, in milliseconds, from its launch (including time in the foreground before it moved to the background) until it exited or Claude Code stopped it; it can leave out time the computer slept. Nil on other task types, for a command that could not start, that another process started or that runs on another machine, and from older CLIs. Port of TypeScript SDK v0.3.334 (found by diffing the npm `sdk.d.ts` for v0.3.333 → v0.3.334); Python SDK v0.2.189 has no equivalent. ([#920](https://github.com/Flohs/claude-agent-sdk-go/issues/920))
 
+### Changed
+
+- `ResultMessage.StartupFailureReason` now documents the new known values `resume_target_not_found` (`--resume` named a session ID or transcript file and no single conversation was found to load), `consumer_terms_review_in_terminal` (the account has not answered the updated Consumer Terms and a start without a terminal cannot ask) and `consumer_terms_accept_on_web` (the terms are accepted on claude.ai, at the URL in `Errors`). `ModelUsage.CacheCreationEphemeral1hInputTokens` now documents that a managed-settings `modelPricing` row prices 1-hour cache writes at its `cacheWrite1h`, or `cacheWrite` where that is not set. `SlashCommand.Name` and `SlashCommand.Builtin` now document that a commands list no longer repeats a name, and which row runs when an older Claude Code repeats one. Documentation only. Port of TypeScript SDK v0.3.334 (found by diffing the npm `sdk.d.ts` for v0.3.333 → v0.3.334); Python SDK v0.2.189 has no equivalent. ([#922](https://github.com/Flohs/claude-agent-sdk-go/issues/922))
+
 ## [4.12.0] - 2026-12-01
 
 ### Added
