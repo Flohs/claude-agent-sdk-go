@@ -1928,7 +1928,18 @@ type ResultMessage struct {
 	// "sideload_flags_disabled" (managed settings set
 	// disableSideloadFlags, and the launch names plugins, agents or MCP
 	// servers of its own; a start without them is not refused; TypeScript
-	// SDK v0.3.331).
+	// SDK v0.3.331) and "resume_target_not_found" (--resume named a session
+	// ID or a transcript file, and the CLI found no single conversation to
+	// load for it: it may be gone, out of reach for now, such as a home
+	// folder not yet mounted or a folder that cannot be read, or stored
+	// twice; a retry finds the same unless that changes) and
+	// "consumer_terms_review_in_terminal" (the account has not answered the
+	// updated Consumer Terms, and a start without a terminal cannot ask; the
+	// person runs claude in a terminal to review them, and a start after
+	// that is not refused) and "consumer_terms_accept_on_web" (as
+	// "consumer_terms_review_in_terminal", for a sign-in that cannot save
+	// the answer from Claude Code; the person accepts the terms on
+	// claude.ai, at the URL in Errors) (all three TypeScript SDK v0.3.334).
 	// Failures that otherwise end with stderr alone produce this result
 	// only when CLAUDE_CODE_STARTUP_FAILURE_RESULTS is set in the CLI's
 	// environment, except "org_config_required_unavailable",
@@ -2530,7 +2541,14 @@ type ContextUsage struct {
 // Field names mirror the TypeScript SDK's SlashCommand shape verbatim. Port
 // of TypeScript SDK v0.3.277 (Builtin).
 type SlashCommand struct {
-	// Name is the command's name, without the leading slash.
+	// Name is the command's name, without the leading slash. A display name
+	// with a space, other than a trailing " (MCP)", cannot be sent as /name,
+	// so that command is listed under its own name. In a [Client.SlashCommands]
+	// or [Client.SupportedCommands] list no two rows share a name: a command
+	// whose display name runs another command is listed under its own name,
+	// or not at all if it is hidden. An older Claude Code can list a name
+	// twice; /name then runs the row with Builtin set, if there is one
+	// (TypeScript SDK v0.3.334).
 	Name string `json:"name"`
 	// Description explains what the command does.
 	Description string `json:"description"`
@@ -2540,10 +2558,11 @@ type SlashCommand struct {
 	// and /stats both resolving to /usage).
 	Aliases []string `json:"aliases,omitempty"`
 	// Builtin is true when the command is Claude Code's own, and absent for
-	// a command defined by a user, project, plugin or MCP server. Rows can
-	// share a name: when a marked row carries it, running the name invokes
-	// that one; an unmarked row is only picked when no marked row shares its
-	// name. The marker describes the row's name, not its aliases.
+	// a command defined by a user, project, plugin or MCP server. Where rows
+	// share a name (only in a list from an older Claude Code), running the
+	// name invokes the marked row; an
+	// unmarked row is only picked when no marked row shares its name. The
+	// marker describes the row's name, not its aliases.
 	Builtin bool `json:"builtin,omitempty"`
 }
 
@@ -2807,8 +2826,10 @@ type ModelUsage struct {
 	// CacheCreationEphemeral1hInputTokens is the number of cache writes with
 	// a 1-hour lifetime, already counted inside CacheCreationInputTokens.
 	// CostUSD prices them at the 1-hour rate when the model's price table has
-	// one (the built-in list prices do; a managed-settings modelPricing row
-	// applies its one cache-write rate to both lifetimes). Nil or an
+	// one (the built-in list prices do; in a managed-settings modelPricing
+	// row it is cacheWrite1h, or cacheWrite where that is not set, per
+	// TypeScript SDK v0.3.334). CostUSD never uses the 1-hour rate for a
+	// response that a fallback model served after a refusal. Nil or an
 	// undercount in the same cases as CacheCreationEphemeral5mInputTokens.
 	// Port of TypeScript SDK v0.3.311.
 	CacheCreationEphemeral1hInputTokens *int    `json:"cacheCreationEphemeral1hInputTokens,omitempty"`
