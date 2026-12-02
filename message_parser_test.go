@@ -3985,3 +3985,41 @@ func TestMessageOriginSubkindValues(t *testing.T) {
 		}
 	}
 }
+
+func TestParseMessage_TaskNotificationDurationMs(t *testing.T) {
+	base := func(extra map[string]any) map[string]any {
+		d := map[string]any{
+			"type": "system", "subtype": "task_notification", "task_id": "t1",
+			"status": "completed", "output_file": "/tmp/o", "summary": "done",
+			"uuid": "u1", "session_id": "s1",
+			"usage": map[string]any{"total_tokens": 1.0, "tool_uses": 0.0, "duration_ms": 9.0},
+		}
+		for k, v := range extra {
+			d[k] = v
+		}
+		return d
+	}
+	msg, err := ParseMessage(base(map[string]any{"duration_ms": 1234.0}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := msg.(*TaskNotificationMessage)
+	if m.DurationMs == nil || *m.DurationMs != 1234 {
+		t.Errorf("DurationMs = %v, want 1234", m.DurationMs)
+	}
+	if m.Usage == nil || m.Usage.DurationMs != 9 {
+		t.Errorf("Usage = %+v, want DurationMs 9", m.Usage)
+	}
+	b, err := json.Marshal(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(b), `"duration_ms":1234`) {
+		t.Errorf("marshaled = %s, want duration_ms 1234", b)
+	}
+
+	absent, _ := ParseMessage(base(nil))
+	if d := absent.(*TaskNotificationMessage).DurationMs; d != nil {
+		t.Errorf("DurationMs = %v, want nil when absent", *d)
+	}
+}

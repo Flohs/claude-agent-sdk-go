@@ -686,6 +686,14 @@ type TaskNotificationMessage struct {
 	// Empty for a task the CLI did not register and from older CLIs. Port of
 	// TypeScript SDK v0.3.290.
 	RunID string `json:"run_id,omitempty"`
+	// DurationMs is how long a shell task's command ran, in milliseconds:
+	// from its launch, including any time in the foreground before it moved
+	// to the background, until it exited or Claude Code stopped it. It can
+	// leave out time the computer slept. Nil on other task types, for a
+	// command that could not start, that another process started or that
+	// runs on another machine, and from older CLIs. Not the same as
+	// Usage.DurationMs. Port of TypeScript SDK v0.3.334.
+	DurationMs *int `json:"duration_ms,omitempty"`
 }
 
 // TaskUpdatedStatus represents the lifecycle status reported in a task_updated patch.
