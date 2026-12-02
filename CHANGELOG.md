@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [4.13.0] - 2026-12-02
+
 ### Added
 
 - `TaskNotificationMessage.DurationMs`: how long a shell task's command ran, in milliseconds, from its launch (including time in the foreground before it moved to the background) until it exited or Claude Code stopped it; it can leave out time the computer slept. Nil on other task types, for a command that could not start, that another process started or that runs on another machine, and from older CLIs. Port of TypeScript SDK v0.3.334 (found by diffing the npm `sdk.d.ts` for v0.3.333 → v0.3.334); Python SDK v0.2.189 has no equivalent. ([#920](https://github.com/Flohs/claude-agent-sdk-go/issues/920))
