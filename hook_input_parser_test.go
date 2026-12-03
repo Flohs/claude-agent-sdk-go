@@ -1864,3 +1864,50 @@ func TestParseHookInput_EffortAndDurationMs(t *testing.T) {
 		t.Error("DurationMs should be nil when absent")
 	}
 }
+
+func TestParseHookInput_Interrupt(t *testing.T) {
+	input := merge(base("Interrupt"), HookInput{
+		"source": "system",
+		"reason": "permission_denied",
+		"via":    "client",
+	})
+	result, err := ParseHookInput(input)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	m, ok := result.(*InterruptHookInput)
+	if !ok {
+		t.Fatalf("expected *InterruptHookInput, got %T", result)
+	}
+	assertBase(t, m.BaseHookInput, "Interrupt")
+	if m.Source != InterruptSourceSystem {
+		t.Errorf("Source: got %q, want %q", m.Source, InterruptSourceSystem)
+	}
+	if m.Reason != InterruptReasonPermissionDenied {
+		t.Errorf("Reason: got %q, want %q", m.Reason, InterruptReasonPermissionDenied)
+	}
+	if m.Via != InterruptViaClient {
+		t.Errorf("Via: got %q, want %q", m.Via, InterruptViaClient)
+	}
+}
+
+func TestParseHookInput_Interrupt_NoVia(t *testing.T) {
+	input := merge(base("Interrupt"), HookInput{
+		"source": "user",
+		"reason": "stop",
+	})
+	result, err := ParseHookInput(input)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	m, ok := result.(*InterruptHookInput)
+	if !ok {
+		t.Fatalf("expected *InterruptHookInput, got %T", result)
+	}
+	if m.Source != InterruptSourceUser || m.Reason != InterruptReasonStop {
+		t.Errorf("got Source %q Reason %q", m.Source, m.Reason)
+	}
+	if m.Via != "" {
+		t.Errorf("Via: got %q, want empty", m.Via)
+	}
+}
