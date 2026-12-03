@@ -2874,6 +2874,75 @@ type UsageDataExperimental struct {
 	// ModelScoped contains per-model token usage breakdowns for the session.
 	// Port of TypeScript SDK v0.3.191.
 	ModelScoped []ModelScopedUsage `json:"model_scoped,omitempty"`
+	// SubscriptionType is the claude.ai subscription type (e.g. "pro",
+	// "max", "team", "enterprise"). Nil for API key and third-party
+	// provider sessions, and from CLIs that do not send it. Port of
+	// TypeScript SDK v0.3.335.
+	SubscriptionType *string `json:"subscription_type,omitempty"`
+	// RateLimitsAvailable is false when plan rate limits do not apply (API
+	// key, Bedrock, Vertex, or missing profile scope); RateLimits is then
+	// nil. Nil when the CLI does not send it. Port of TypeScript SDK
+	// v0.3.335.
+	RateLimitsAvailable *bool `json:"rate_limits_available,omitempty"`
+	// RateLimits holds the plan rate-limit utilization windows from the
+	// claude.ai usage endpoint. Nil when unavailable. Port of TypeScript
+	// SDK v0.3.335.
+	RateLimits *UsageRateLimits `json:"rate_limits,omitempty"`
+}
+
+// UsageRateLimitWindow is one plan rate-limit window in
+// [UsageRateLimits]. Experimental — the shape may change upstream. Port of
+// TypeScript SDK v0.3.335.
+type UsageRateLimitWindow struct {
+	// Utilization is the percentage of the window used, 0-100. Use it to
+	// tell whether the limit is reached. Nil when not known.
+	Utilization *float64 `json:"utilization,omitempty"`
+	// UtilizationPrecise is the same percentage to one decimal, for
+	// display. Nil when not known. To tell whether the limit is reached,
+	// use Utilization: a blocked account can read just under 100 here.
+	UtilizationPrecise *float64 `json:"utilization_precise,omitempty"`
+	// ResetsAt is the ISO 8601 timestamp when the window resets. Nil when
+	// not known.
+	ResetsAt *string `json:"resets_at,omitempty"`
+}
+
+// UsageModelScopedRateLimit is a per-model weekly rate-limit window in
+// [UsageRateLimits.ModelScoped]. Experimental — the shape may change
+// upstream. Port of TypeScript SDK v0.3.335.
+type UsageModelScopedRateLimit struct {
+	// DisplayName is the server-supplied label for the model bucket.
+	DisplayName string `json:"display_name"`
+	// Utilization is the percentage of the window used, 0-100. Nil when
+	// not known.
+	Utilization *float64 `json:"utilization,omitempty"`
+	// UtilizationPrecise is the same percentage to one decimal, for
+	// display. Nil when not known. To tell whether the limit is reached,
+	// use Utilization.
+	UtilizationPrecise *float64 `json:"utilization_precise,omitempty"`
+	// ResetsAt is the ISO 8601 timestamp when the window resets. Nil when
+	// not known.
+	ResetsAt *string `json:"resets_at,omitempty"`
+}
+
+// UsageRateLimits holds the plan rate-limit utilization windows of a
+// get_usage reply, carried on [UsageDataExperimental.RateLimits]. Each
+// window is nil when the CLI sent none. Experimental — the shape may
+// change upstream. Port of TypeScript SDK v0.3.335.
+type UsageRateLimits struct {
+	FiveHour          *UsageRateLimitWindow `json:"five_hour,omitempty"`
+	SevenDay          *UsageRateLimitWindow `json:"seven_day,omitempty"`
+	SevenDayOAuthApps *UsageRateLimitWindow `json:"seven_day_oauth_apps,omitempty"`
+	SevenDayOpus      *UsageRateLimitWindow `json:"seven_day_opus,omitempty"`
+	SevenDaySonnet    *UsageRateLimitWindow `json:"seven_day_sonnet,omitempty"`
+	// ModelScoped are the per-model weekly windows. Nil when nothing is
+	// known about them (an answer served from cached data, or rows the
+	// server's allowlist hides); an empty, non-nil slice means the usage
+	// endpoint answered and listed no per-model weekly window for this
+	// account.
+	ModelScoped []UsageModelScopedRateLimit `json:"model_scoped,omitempty"`
+	// ExtraUsage is the extra-usage (overage) spend. Nil when the plan has
+	// none.
+	ExtraUsage *AssistantUsageReportExtraUsage `json:"extra_usage,omitempty"`
 }
 
 // SDKSessionInfo contains session metadata returned by ListSessions and GetSessionInfo.
