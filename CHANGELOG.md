@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- `HookEventInterrupt` (`"Interrupt"`): a hook event that fires once when an interrupt ends the main conversation's turn, except where the work goes on by itself or Claude Code is exiting; its output is ignored. `ParseHookInput` returns it as `InterruptHookInput` with `Source` (who stopped the turn: `InterruptSourceUser` for a person or any request that does not say who sent it, such as `Client.Interrupt`; `InterruptSourceSession` for another session's Claude; `InterruptSourceSystem` for a PermissionRequest hook, a plugin, a permission check, or an app or service acting by itself), `Reason` (`InterruptReasonStop`, `InterruptReasonPermissionDenied`, `InterruptReasonRewind`, `InterruptReasonOther`) and `Via` (`InterruptViaTerminal`, `InterruptViaClient`; empty when not known). Port of TypeScript SDK v0.3.335 (found by diffing the npm `sdk.d.ts` for v0.3.334 → v0.3.335); Python SDK v0.2.189 has no equivalent. ([#925](https://github.com/Flohs/claude-agent-sdk-go/issues/925))
+
 ## [4.13.0] - 2026-12-02
 
 ### Added

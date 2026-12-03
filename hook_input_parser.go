@@ -165,6 +165,14 @@ func ParseHookInput(input HookInput) (TypedHookInput, error) {
 			LastAssistantMessage: stringField(input, "last_assistant_message"),
 		}, nil
 
+	case HookEventInterrupt:
+		return &InterruptHookInput{
+			BaseHookInput: base,
+			Source:        InterruptSource(stringField(input, "source")),
+			Reason:        InterruptReason(stringField(input, "reason")),
+			Via:           InterruptVia(stringField(input, "via")),
+		}, nil
+
 	case HookEventPostCompact:
 		return &PostCompactHookInput{
 			BaseHookInput:  base,

@@ -99,6 +99,11 @@ const (
 	// can refuse it via [PreSkillShellCommandHookOutput]. Matcher value is the
 	// shell tool (Bash or PowerShell). Port of TypeScript SDK v0.3.332.
 	HookEventPreSkillShellCommand HookEvent = "PreSkillShellCommand"
+	// HookEventInterrupt fires once when an interrupt ends the main
+	// conversation's turn, except where the work goes on by itself or Claude
+	// Code is exiting. See [InterruptHookInput]. Its output is ignored.
+	// Port of TypeScript SDK v0.3.335.
+	HookEventInterrupt HookEvent = "Interrupt"
 )
 
 // HookInput represents the input data for a hook callback.
@@ -574,6 +579,68 @@ type StopFailureHookInput struct {
 }
 
 func (*StopFailureHookInput) hookInputMarker() {}
+
+// InterruptSource says who stopped the turn behind an
+// [InterruptHookInput]. Port of TypeScript SDK v0.3.335.
+type InterruptSource string
+
+const (
+	// InterruptSourceUser is a person, and any client request or denial that
+	// does not say who sent it, such as an SDK program's interrupt (for
+	// example [Client.Interrupt]).
+	InterruptSourceUser InterruptSource = "user"
+	// InterruptSourceSession is another session's Claude.
+	InterruptSourceSession InterruptSource = "session"
+	// InterruptSourceSystem is a PermissionRequest hook, a plugin, a
+	// permission check, or an app or service that says it acted by itself.
+	InterruptSourceSystem InterruptSource = "system"
+)
+
+// InterruptReason says what ended the turn behind an [InterruptHookInput].
+// Port of TypeScript SDK v0.3.335.
+type InterruptReason string
+
+const (
+	// InterruptReasonStop is a Stop: Esc, Ctrl+C, or an interrupt request.
+	InterruptReasonStop InterruptReason = "stop"
+	// InterruptReasonPermissionDenied is a denied permission.
+	InterruptReasonPermissionDenied InterruptReason = "permission_denied"
+	// InterruptReasonRewind is a return to an earlier message or to edit
+	// the prompt.
+	InterruptReasonRewind InterruptReason = "rewind"
+	// InterruptReasonOther is anything else.
+	InterruptReasonOther InterruptReason = "other"
+)
+
+// InterruptVia says how the stop behind an [InterruptHookInput] arrived.
+// Port of TypeScript SDK v0.3.335.
+type InterruptVia string
+
+const (
+	// InterruptViaTerminal is a stop at the Claude Code terminal.
+	InterruptViaTerminal InterruptVia = "terminal"
+	// InterruptViaClient is a request from an app, a phone, an SDK program
+	// or a service.
+	InterruptViaClient InterruptVia = "client"
+)
+
+// InterruptHookInput is the typed input for Interrupt hook events. Fires
+// once when an interrupt ends the main conversation's turn, except where
+// the work goes on by itself or Claude Code is exiting. The hook's output
+// is ignored. Port of TypeScript SDK v0.3.335.
+type InterruptHookInput struct {
+	BaseHookInput
+	// Source is who stopped the turn: user, session, or system.
+	Source InterruptSource `json:"source"`
+	// Reason is what ended the turn: stop, permission_denied, rewind, or
+	// other.
+	Reason InterruptReason `json:"reason"`
+	// Via is how the stop arrived (terminal or client). Empty when not
+	// known.
+	Via InterruptVia `json:"via,omitempty"`
+}
+
+func (*InterruptHookInput) hookInputMarker() {}
 
 // PostCompactHookInput is the typed input for PostCompact hook events.
 // Fires after a context compaction completes.
