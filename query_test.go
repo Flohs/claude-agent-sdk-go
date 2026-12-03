@@ -3464,3 +3464,116 @@ func TestListPermissionRules_WithheldUnmarshals(t *testing.T) {
 		})
 	}
 }
+
+// TestParseUsageDataExperimental_RateLimits verifies that the get_usage
+// reply's rate_limits, rate_limits_available and subscription_type are
+// parsed, including utilization_precise. Port of TypeScript SDK v0.3.335.
+func TestParseUsageDataExperimental_RateLimits(t *testing.T) {
+	resp := map[string]any{
+		"subscription_type":     "max",
+		"rate_limits_available": true,
+		"rate_limits": map[string]any{
+			"five_hour": map[string]any{
+				"utilization":         float64(99),
+				"utilization_precise": 99.4,
+				"resets_at":           "2026-12-03T18:00:00Z",
+			},
+			"seven_day": map[string]any{
+				"utilization": float64(12),
+				"resets_at":   nil,
+			},
+			"seven_day_opus": nil,
+			"seven_day_sonnet": map[string]any{
+				"utilization":         nil,
+				"utilization_precise": nil,
+				"resets_at":           nil,
+			},
+			"model_scoped": []any{
+				map[string]any{
+					"display_name":        "Fable",
+					"utilization":         float64(40),
+					"utilization_precise": 40.2,
+					"resets_at":           "2026-12-08T00:00:00Z",
+				},
+			},
+			"extra_usage": map[string]any{
+				"is_enabled":    true,
+				"monthly_limit": float64(5000),
+				"used_credits":  float64(120),
+				"utilization":   2.4,
+				"currency":      "USD",
+			},
+		},
+	}
+	got := parseUsageDataExperimental(resp)
+	if got.SubscriptionType == nil || *got.SubscriptionType != "max" {
+		t.Errorf("SubscriptionType: got %v", got.SubscriptionType)
+	}
+	if got.RateLimitsAvailable == nil || !*got.RateLimitsAvailable {
+		t.Errorf("RateLimitsAvailable: got %v", got.RateLimitsAvailable)
+	}
+	rl := got.RateLimits
+	if rl == nil {
+		t.Fatal("RateLimits: got nil")
+	}
+	fh := rl.FiveHour
+	if fh == nil || fh.Utilization == nil || *fh.Utilization != 99 ||
+		fh.UtilizationPrecise == nil || *fh.UtilizationPrecise != 99.4 ||
+		fh.ResetsAt == nil || *fh.ResetsAt != "2026-12-03T18:00:00Z" {
+		t.Errorf("FiveHour: got %+v", fh)
+	}
+	sd := rl.SevenDay
+	if sd == nil || sd.Utilization == nil || *sd.Utilization != 12 ||
+		sd.UtilizationPrecise != nil || sd.ResetsAt != nil {
+		t.Errorf("SevenDay: got %+v", sd)
+	}
+	if ss := rl.SevenDaySonnet; ss == nil || ss.Utilization != nil || ss.UtilizationPrecise != nil || ss.ResetsAt != nil {
+		t.Errorf("SevenDaySonnet: want window with nil fields, got %+v", ss)
+	}
+	if rl.SevenDayOpus != nil || rl.SevenDayOAuthApps != nil {
+		t.Errorf("expected nil absent windows, got %+v", rl)
+	}
+	if len(rl.ModelScoped) != 1 {
+		t.Fatalf("ModelScoped: got %+v", rl.ModelScoped)
+	}
+	ms := rl.ModelScoped[0]
+	if ms.DisplayName != "Fable" || ms.UtilizationPrecise == nil || *ms.UtilizationPrecise != 40.2 ||
+		ms.ResetsAt == nil || *ms.ResetsAt != "2026-12-08T00:00:00Z" {
+		t.Errorf("ModelScoped[0]: got %+v", ms)
+	}
+	eu := rl.ExtraUsage
+	if eu == nil || !eu.IsEnabled || eu.MonthlyLimit == nil || *eu.MonthlyLimit != 5000 ||
+		eu.UsedCredits == nil || *eu.UsedCredits != 120 || eu.Currency != "USD" {
+		t.Errorf("ExtraUsage: got %+v", eu)
+	}
+}
+
+// TestParseUsageDataExperimental_NoRateLimits verifies that a reply for an
+// API key session (rate_limits null) leaves RateLimits nil, and that an
+// empty model_scoped array is kept as an empty, non-nil slice.
+func TestParseUsageDataExperimental_NoRateLimits(t *testing.T) {
+	got := parseUsageDataExperimental(map[string]any{
+		"subscription_type":     nil,
+		"rate_limits_available": false,
+		"rate_limits":           nil,
+	})
+	if got.SubscriptionType != nil {
+		t.Errorf("SubscriptionType: got %v", *got.SubscriptionType)
+	}
+	if got.RateLimitsAvailable == nil || *got.RateLimitsAvailable {
+		t.Errorf("RateLimitsAvailable: got %v", got.RateLimitsAvailable)
+	}
+	if got.RateLimits != nil {
+		t.Errorf("RateLimits: got %+v", got.RateLimits)
+	}
+
+	got = parseUsageDataExperimental(map[string]any{
+		"rate_limits": map[string]any{"model_scoped": []any{}},
+	})
+	if got.RateLimits == nil || got.RateLimits.ModelScoped == nil || len(got.RateLimits.ModelScoped) != 0 {
+		t.Errorf("ModelScoped: want empty non-nil slice, got %+v", got.RateLimits)
+	}
+	if got.RateLimits.FiveHour != nil || got.RateLimits.ExtraUsage != nil {
+		t.Errorf("expected nil windows, got %+v", got.RateLimits)
+	}
+}

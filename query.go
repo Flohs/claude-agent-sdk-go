@@ -1841,6 +1841,12 @@ func (q *query) getUsageExperimentalDetail(skipBehaviors bool) (*UsageDataExperi
 	if resp == nil {
 		return &UsageDataExperimental{}, nil
 	}
+	return parseUsageDataExperimental(resp), nil
+}
+
+// parseUsageDataExperimental converts a get_usage control response into a
+// [UsageDataExperimental].
+func parseUsageDataExperimental(resp map[string]any) *UsageDataExperimental {
 	result := &UsageDataExperimental{}
 	if v, ok := resp["total_cost_usd"].(float64); ok {
 		result.TotalCostUSD = &v
@@ -1874,7 +1880,79 @@ func (q *query) getUsageExperimentalDetail(skipBehaviors bool) (*UsageDataExperi
 			}
 		}
 	}
-	return result, nil
+	result.SubscriptionType = optionalStringField(resp, "subscription_type")
+	result.RateLimitsAvailable = optionalBoolField(resp, "rate_limits_available")
+	if rl, ok := resp["rate_limits"].(map[string]any); ok {
+		result.RateLimits = parseUsageRateLimits(rl)
+	}
+	return result
+}
+
+// parseUsageRateLimits converts the rate_limits object of a get_usage
+// control response into a [UsageRateLimits].
+func parseUsageRateLimits(rl map[string]any) *UsageRateLimits {
+	window := func(key string) *UsageRateLimitWindow {
+		w, ok := rl[key].(map[string]any)
+		if !ok {
+			return nil
+		}
+		return &UsageRateLimitWindow{
+			Utilization:        nullableFloat64Field(w, "utilization"),
+			UtilizationPrecise: nullableFloat64Field(w, "utilization_precise"),
+			ResetsAt:           optionalStringField(w, "resets_at"),
+		}
+	}
+	out := &UsageRateLimits{
+		FiveHour:          window("five_hour"),
+		SevenDay:          window("seven_day"),
+		SevenDayOAuthApps: window("seven_day_oauth_apps"),
+		SevenDayOpus:      window("seven_day_opus"),
+		SevenDaySonnet:    window("seven_day_sonnet"),
+	}
+	if rows, ok := rl["model_scoped"].([]any); ok {
+		out.ModelScoped = make([]UsageModelScopedRateLimit, 0, len(rows))
+		for _, row := range rows {
+			if m, ok := row.(map[string]any); ok {
+				out.ModelScoped = append(out.ModelScoped, UsageModelScopedRateLimit{
+					DisplayName:        stringField(m, "display_name"),
+					Utilization:        nullableFloat64Field(m, "utilization"),
+					UtilizationPrecise: nullableFloat64Field(m, "utilization_precise"),
+					ResetsAt:           optionalStringField(m, "resets_at"),
+				})
+			}
+		}
+	}
+	if eu, ok := rl["extra_usage"].(map[string]any); ok {
+		out.ExtraUsage = &AssistantUsageReportExtraUsage{
+			IsEnabled:    boolField(eu, "is_enabled"),
+			MonthlyLimit: nullableIntField(eu, "monthly_limit"),
+			UsedCredits:  nullableIntField(eu, "used_credits"),
+			Utilization:  nullableFloat64Field(eu, "utilization"),
+			Currency:     stringField(eu, "currency"),
+		}
+	}
+	return out
+}
+
+// nullableFloat64Field returns m[key] when it is a JSON number, and nil when
+// it is absent, null or of another type.
+func nullableFloat64Field(m map[string]any, key string) *float64 {
+	v, ok := m[key].(float64)
+	if !ok {
+		return nil
+	}
+	return &v
+}
+
+// nullableIntField returns m[key] as an int when it is a JSON number, and
+// nil when it is absent, null or of another type.
+func nullableIntField(m map[string]any, key string) *int {
+	v, ok := m[key].(float64)
+	if !ok {
+		return nil
+	}
+	n := int(v)
+	return &n
 }
 
 func (q *query) streamInput(inputCh <-chan map[string]any) {
