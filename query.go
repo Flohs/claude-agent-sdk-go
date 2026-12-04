@@ -873,6 +873,9 @@ func (q *query) handleCanUseTool(request map[string]any, requestID string) (map[
 				resp["updatedPermissions"] = perms
 			}
 		}
+		if r.DecisionClassification != "" {
+			resp["decisionClassification"] = string(r.DecisionClassification)
+		}
 		return resp, nil
 
 	case PermissionResultDeny:
@@ -882,6 +885,9 @@ func (q *query) handleCanUseTool(request map[string]any, requestID string) (map[
 		}
 		if r.Interrupt {
 			resp["interrupt"] = true
+		}
+		if r.DecisionClassification != "" {
+			resp["decisionClassification"] = string(r.DecisionClassification)
 		}
 		return resp, nil
 
