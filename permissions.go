@@ -173,6 +173,34 @@ type PermissionResult interface {
 	permissionResultMarker()
 }
 
+// PermissionDecisionClassification says who decided a permission answer, for
+// telemetry and for the tool call's stored record. It is sent as
+// decisionClassification on a [PermissionResultAllow] or
+// [PermissionResultDeny]. The vocabulary matches the CLI's tool_decision
+// OpenTelemetry events. Port of TypeScript SDK v0.3.336.
+type PermissionDecisionClassification string
+
+const (
+	// PermissionDecisionUserTemporary is a person's allow-once answer.
+	PermissionDecisionUserTemporary PermissionDecisionClassification = "user_temporary"
+	// PermissionDecisionUserPermanent is a person's always-allow answer:
+	// both the click and later answers from that cached choice.
+	PermissionDecisionUserPermanent PermissionDecisionClassification = "user_permanent"
+	// PermissionDecisionUserReject is a person's deny.
+	PermissionDecisionUserReject PermissionDecisionClassification = "user_reject"
+	// PermissionDecisionConfig is an allow or a deny that the host decided
+	// by itself (a mode, a policy, a rule that no person's answer made) with
+	// nobody asked. The call's stored record then says that no person
+	// answered it, so an allow no longer counts as a sign that a person is
+	// present (interrupted sub-agents may then resume unasked); a deny still
+	// counts as such a sign. Only the program that launched Claude Code can
+	// say "config", over its own pipe (as the Go SDK does) or by the
+	// permission prompt tool that it named; on an answer that came over the
+	// session service (Remote Control, a cloud session, a chat) it is
+	// ignored.
+	PermissionDecisionConfig PermissionDecisionClassification = "config"
+)
+
 // PermissionResultAllow allows tool execution.
 type PermissionResultAllow struct {
 	UpdatedInput map[string]any `json:"updatedInput,omitempty"`
@@ -181,6 +209,14 @@ type PermissionResultAllow struct {
 	// and a warning is written to stderr; the tool call is still allowed
 	// (Python SDK v0.2.184).
 	UpdatedPermissions []PermissionUpdate `json:"updatedPermissions,omitempty"`
+	// DecisionClassification says who decided this allow:
+	// [PermissionDecisionUserTemporary] for allow-once,
+	// [PermissionDecisionUserPermanent] for always-allow, or
+	// [PermissionDecisionConfig] when the host decided it with nobody asked.
+	// Hosts that prompt a person should set it to reflect what actually
+	// happened. Empty leaves it out, and the CLI infers conservatively
+	// (temporary for an allow). Port of TypeScript SDK v0.3.336.
+	DecisionClassification PermissionDecisionClassification `json:"decisionClassification,omitempty"`
 }
 
 func (PermissionResultAllow) permissionResultMarker() {}
@@ -189,6 +225,12 @@ func (PermissionResultAllow) permissionResultMarker() {}
 type PermissionResultDeny struct {
 	Message   string `json:"message,omitempty"`
 	Interrupt bool   `json:"interrupt,omitempty"`
+	// DecisionClassification says who decided this deny:
+	// [PermissionDecisionUserReject] for a person's deny, or
+	// [PermissionDecisionConfig] when the host decided it with nobody asked.
+	// Empty leaves it out, and the CLI infers conservatively (reject for a
+	// deny). Port of TypeScript SDK v0.3.336.
+	DecisionClassification PermissionDecisionClassification `json:"decisionClassification,omitempty"`
 }
 
 func (PermissionResultDeny) permissionResultMarker() {}
