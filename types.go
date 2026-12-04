@@ -1921,9 +1921,10 @@ type ResultMessage struct {
 	// script between it and the CLI, not a retry; TypeScript SDK v0.3.323)
 	// and "initialize_fields_not_delivered" (as
 	// "managed_settings_not_delivered", for a CLI started with
-	// --initialize-fields and the settings or disallowedTools fields it
-	// names; also when a named field's own flag, --settings or
-	// --disallowedTools, is passed too. The Go SDK never passes
+	// --initialize-fields and the settings, disallowedTools or
+	// additionalDirectories (TypeScript SDK v0.3.336) fields it names; also
+	// when a named field's own flag, --settings, --disallowedTools or
+	// --add-dir, is passed too. The Go SDK never passes
 	// --initialize-fields itself; TypeScript SDK v0.3.327) and
 	// "sideload_flags_disabled" (managed settings set
 	// disableSideloadFlags, and the launch names plugins, agents or MCP
@@ -1939,12 +1940,21 @@ type ResultMessage struct {
 	// that is not refused) and "consumer_terms_accept_on_web" (as
 	// "consumer_terms_review_in_terminal", for a sign-in that cannot save
 	// the answer from Claude Code; the person accepts the terms on
-	// claude.ai, at the URL in Errors) (all three TypeScript SDK v0.3.334).
+	// claude.ai, at the URL in Errors) (all three TypeScript SDK v0.3.334)
+	// and "org_signin_ended" (the person's organization sign-in has ended
+	// and the CLI has removed it, and this start must load that
+	// organization's managed settings; a retry gets the same answer. The
+	// fix is a new sign-in, to that organization or, where the managed
+	// settings on the computer allow it, to the person's own account. Do
+	// not log the person out before offering that sign-in: a logout deletes
+	// their own login, their saved MCP server logins and their plugin
+	// secrets; TypeScript SDK v0.3.336).
 	// Failures that otherwise end with stderr alone produce this result
 	// only when CLAUDE_CODE_STARTUP_FAILURE_RESULTS is set in the CLI's
 	// environment, except "org_config_required_unavailable",
-	// "org_config_refused" and "config_file_invalid", which every
-	// stream-json run reports (TypeScript SDK v0.3.318). For
+	// "org_config_refused", "config_file_invalid" and "org_signin_ended"
+	// (TypeScript SDK v0.3.336), which every stream-json run reports
+	// (TypeScript SDK v0.3.318). For
 	// "config_file_invalid", InvalidConfigFile carries the paths as fields
 	// (TypeScript SDK v0.3.324). Port of TypeScript SDK v0.3.274.
 	StartupFailureReason string `json:"startup_failure_reason,omitempty"`

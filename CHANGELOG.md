@@ -6,6 +6,10 @@
 
 - `PermissionResultAllow.DecisionClassification` and `PermissionResultDeny.DecisionClassification` (`PermissionDecisionClassification`): a `CanUseTool` callback can now say who decided its answer, sent as `decisionClassification` in the `can_use_tool` response. `PermissionDecisionUserTemporary` (allow-once), `PermissionDecisionUserPermanent` (always-allow, including later answers from that choice), `PermissionDecisionUserReject` (a person's deny) and the new `PermissionDecisionConfig`: an allow or deny the host decided by itself (a mode, a policy, a rule) with nobody asked, so the call's stored record says no person answered it and an allow no longer counts as a sign that a person is present; a deny still does. Empty leaves the field out, and Claude Code infers temporary for an allow and reject for a deny. Port of TypeScript SDK v0.3.336 (found by diffing the npm `sdk.d.ts` for v0.3.335 → v0.3.336; the field predates it, the `config` value is new); Python SDK v0.2.189 has no equivalent. ([#930](https://github.com/Flohs/claude-agent-sdk-go/issues/930))
 
+### Changed
+
+- `ResultMessage.StartupFailureReason` now documents the new known value `org_signin_ended` (the person's organization sign-in has ended and Claude Code has removed it, and this start must load that organization's managed settings; the fix is a new sign-in, not a retry or a logout), which every stream-json run reports without `CLAUDE_CODE_STARTUP_FAILURE_RESULTS`, and that `initialize_fields_not_delivered` now also covers `additionalDirectories` and `--add-dir`. Documentation only. Port of TypeScript SDK v0.3.336 (found by diffing the npm `sdk.d.ts` for v0.3.335 → v0.3.336); Python SDK v0.2.189 has no equivalent. ([#932](https://github.com/Flohs/claude-agent-sdk-go/issues/932))
+
 ## [4.14.0] - 2026-12-03
 
 ### Added
