@@ -533,8 +533,8 @@ const (
 )
 
 // TaskNotificationReason is a machine-readable cause for a task notification,
-// set only when the task did not end through an ordinary completion, failure,
-// or stop. Port of TypeScript SDK v0.3.273.
+// set only when a resumed process closed the task. Port of TypeScript SDK
+// v0.3.273.
 type TaskNotificationReason string
 
 const (
@@ -542,6 +542,13 @@ const (
 	// and the resumed process found the task orphaned (always paired with
 	// [TaskNotificationStatusStopped]).
 	TaskNotificationReasonWorkerRestart TaskNotificationReason = "worker_restart"
+	// TaskNotificationReasonUnfinishedAtResume means a resumed process found,
+	// in the transcript, a task with no record of its end, and closed it
+	// (status [TaskNotificationStatusStopped] or
+	// [TaskNotificationStatusFailed]). The task may have stopped earlier with
+	// no record. Claude Code starts no turn for this notification. Port of
+	// TypeScript SDK v0.3.337.
+	TaskNotificationReasonUnfinishedAtResume TaskNotificationReason = "unfinished_at_resume"
 )
 
 // TaskStartedMessage is emitted when a task starts.
@@ -650,16 +657,22 @@ type TaskNotificationMessage struct {
 	SystemMessage
 	TaskID string                 `json:"task_id"`
 	Status TaskNotificationStatus `json:"status"`
-	// Reason is a machine-readable cause, set only when Status did not come
-	// from an ordinary completion, failure, or stop. Empty from older CLIs
-	// and on ordinary notifications. Port of TypeScript SDK v0.3.273.
-	Reason     TaskNotificationReason `json:"reason,omitempty"`
-	OutputFile string                 `json:"output_file"`
-	Summary    string                 `json:"summary"`
-	UUID       string                 `json:"uuid"`
-	SessionID  string                 `json:"session_id"`
-	ToolUseID  string                 `json:"tool_use_id,omitempty"`
-	Usage      *TaskUsage             `json:"usage,omitempty"`
+	// Reason is a machine-readable cause, set only when a resumed process
+	// closed the task. Empty from older CLIs and on ordinary notifications.
+	// Port of TypeScript SDK v0.3.273.
+	Reason TaskNotificationReason `json:"reason,omitempty"`
+	// TaskType is the task's type, as on [TaskStartedMessage]. Set only with
+	// [TaskNotificationReasonUnfinishedAtResume], where this process sent no
+	// task_started: "local_agent" or "local_workflow". Empty for a shell
+	// command or a Monitor, and from older CLIs. Port of TypeScript SDK
+	// v0.3.337.
+	TaskType   string     `json:"task_type,omitempty"`
+	OutputFile string     `json:"output_file"`
+	Summary    string     `json:"summary"`
+	UUID       string     `json:"uuid"`
+	SessionID  string     `json:"session_id"`
+	ToolUseID  string     `json:"tool_use_id,omitempty"`
+	Usage      *TaskUsage `json:"usage,omitempty"`
 	// SubagentType identifies the type of subagent that completed this task.
 	SubagentType string `json:"subagent_type,omitempty"`
 	// TaskDescription is a human-readable description of the completed task.

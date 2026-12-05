@@ -2722,6 +2722,42 @@ func TestParseMessage_TaskNotification_Reason(t *testing.T) {
 	}
 }
 
+func TestParseMessage_TaskNotification_UnfinishedAtResume(t *testing.T) {
+	data := map[string]any{
+		"type":       "system",
+		"subtype":    "task_notification",
+		"task_id":    "t2",
+		"status":     "failed",
+		"reason":     "unfinished_at_resume",
+		"task_type":  "local_workflow",
+		"uuid":       "u2",
+		"session_id": "s1",
+	}
+	msg, err := ParseMessage(data)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	n := msg.(*TaskNotificationMessage)
+	if n.Reason != TaskNotificationReasonUnfinishedAtResume {
+		t.Errorf("Reason = %q, want %q", n.Reason, TaskNotificationReasonUnfinishedAtResume)
+	}
+	if n.TaskType != "local_workflow" {
+		t.Errorf("TaskType = %q, want local_workflow", n.TaskType)
+	}
+	if n.Status != TaskNotificationStatusFailed {
+		t.Errorf("Status = %q, want failed", n.Status)
+	}
+
+	delete(data, "task_type")
+	msg, err = ParseMessage(data)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got := msg.(*TaskNotificationMessage).TaskType; got != "" {
+		t.Errorf("TaskType = %q without task_type, want empty", got)
+	}
+}
+
 func TestParseMessage_TaskNotification_ReasonAbsent(t *testing.T) {
 	data := map[string]any{
 		"type":       "system",
