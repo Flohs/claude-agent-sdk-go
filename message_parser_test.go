@@ -4059,3 +4059,74 @@ func TestParseMessage_TaskNotificationDurationMs(t *testing.T) {
 		t.Errorf("DurationMs = %v, want nil when absent", *d)
 	}
 }
+
+func TestParseMessage_ResultPermissionDenials(t *testing.T) {
+	data := map[string]any{
+		"type":       "result",
+		"subtype":    "success",
+		"is_error":   true,
+		"result":     "final text",
+		"session_id": "s1",
+		"permission_denials": []any{
+			map[string]any{
+				"tool_name":           "Bash",
+				"tool_use_id":         "toolu_1",
+				"tool_input":          map[string]any{"command": "rm -rf build"},
+				"auto_mode_unchecked": "no_verdict",
+			},
+			"not an object",
+			map[string]any{
+				"tool_name":   "Write",
+				"tool_use_id": "toolu_2",
+				"tool_input":  map[string]any{"file_path": "/tmp/x"},
+			},
+		},
+	}
+	msg, err := ParseMessage(data)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	r := msg.(*ResultMessage)
+	if len(r.PermissionDenials) != 2 {
+		t.Fatalf("PermissionDenials = %+v, want 2 entries", r.PermissionDenials)
+	}
+	d := r.PermissionDenials[0]
+	if d.ToolName != "Bash" || d.ToolUseID != "toolu_1" || d.ToolInput["command"] != "rm -rf build" {
+		t.Errorf("first denial = %+v", d)
+	}
+	if d.AutoModeUnchecked != AutoModeUncheckedNoVerdict {
+		t.Errorf("AutoModeUnchecked = %q, want %q", d.AutoModeUnchecked, AutoModeUncheckedNoVerdict)
+	}
+	if got := r.PermissionDenials[1].AutoModeUnchecked; got != "" {
+		t.Errorf("second AutoModeUnchecked = %q, want empty", got)
+	}
+
+	out, err := json.Marshal(r.PermissionDenials[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `{"tool_name":"Bash","tool_use_id":"toolu_1","tool_input":{"command":"rm -rf build"},"auto_mode_unchecked":"no_verdict"}`
+	if string(out) != want {
+		t.Errorf("marshal = %s, want %s", out, want)
+	}
+}
+
+func TestParseMessage_ResultPermissionDenialsAbsentAndEmpty(t *testing.T) {
+	base := map[string]any{"type": "result", "subtype": "success", "session_id": "s1"}
+	msg, err := ParseMessage(base)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got := msg.(*ResultMessage).PermissionDenials; got != nil {
+		t.Errorf("PermissionDenials = %+v without the field, want nil", got)
+	}
+
+	base["permission_denials"] = []any{}
+	msg, err = ParseMessage(base)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if got := msg.(*ResultMessage).PermissionDenials; got == nil || len(got) != 0 {
+		t.Errorf("PermissionDenials = %#v for an empty array, want empty non-nil", got)
+	}
+}

@@ -2152,12 +2152,46 @@ type ResultMessage struct {
 	// counts model round-trips within one turn. Nil from older CLIs. Port
 	// of TypeScript SDK v0.3.268.
 	ResultIndex *int `json:"result_index,omitempty"`
+	// PermissionDenials lists the tool calls that were denied during the
+	// turn; it is the authoritative record of denials, where
+	// [PermissionDeniedMessage] frames are best-effort. A "success"
+	// result with IsError true carries the final assistant text in Result
+	// when this lists calls with AutoModeUnchecked set. Nil when the CLI
+	// sent none. Port of TypeScript SDK v0.3.337.
+	PermissionDenials []PermissionDenial `json:"permission_denials,omitempty"`
 	// RawData contains the full raw message data for forward compatibility
 	// with fields not yet modeled by the SDK.
 	RawData map[string]any `json:"-"`
 }
 
 func (ResultMessage) messageMarker() {}
+
+// AutoModeUnchecked says why auto mode refused a tool call without a safety
+// check; the call was not judged unsafe. New values may be added. Port of
+// TypeScript SDK v0.3.337.
+type AutoModeUnchecked string
+
+const (
+	// AutoModeUncheckedNoCheckInSession means the safety check does not run
+	// for this session.
+	AutoModeUncheckedNoCheckInSession AutoModeUnchecked = "no_check_in_session"
+	// AutoModeUncheckedNoVerdict means the check gave no verdict on this
+	// call, as in an outage.
+	AutoModeUncheckedNoVerdict AutoModeUnchecked = "no_verdict"
+)
+
+// PermissionDenial is one entry of [ResultMessage.PermissionDenials]: a tool
+// call that was denied during the turn. Port of TypeScript SDK v0.3.337
+// (SDKPermissionDenial).
+type PermissionDenial struct {
+	ToolName  string         `json:"tool_name"`
+	ToolUseID string         `json:"tool_use_id"`
+	ToolInput map[string]any `json:"tool_input"`
+	// AutoModeUnchecked is set when auto mode refused the call without a
+	// safety check; it was not judged unsafe. Empty once a retry has run
+	// or been judged, for every other denial, and from older CLIs.
+	AutoModeUnchecked AutoModeUnchecked `json:"auto_mode_unchecked,omitempty"`
+}
 
 // StreamEvent represents a partial message update during streaming.
 type StreamEvent struct {
