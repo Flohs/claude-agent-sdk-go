@@ -226,6 +226,13 @@ type McpServerStatus struct {
 type ToolMcpServerRef struct {
 	Name   string `json:"name"`
 	Source string `json:"source,omitempty"`
+	// BuiltIn is set only on tool hook inputs: Claude Desktop or the VS Code
+	// extension started this session and says that this server is its own.
+	// Some of these servers run commands or control the computer, so check
+	// Name and the tool name too before allowing a call. False means
+	// unknown: cloud sessions, most nested ones, older versions and some of
+	// the app's own servers leave it out. Port of TypeScript SDK v0.3.337.
+	BuiltIn bool `json:"built_in,omitempty"`
 }
 
 // McpStatusResponse is the response from GetMcpStatus.

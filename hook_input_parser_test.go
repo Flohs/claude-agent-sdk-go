@@ -170,6 +170,46 @@ func TestParseHookInput_PreToolUse_WithMcpServer(t *testing.T) {
 	}
 }
 
+func TestParseHookInput_PreToolUse_McpServerBuiltIn(t *testing.T) {
+	input := merge(base("PreToolUse"), HookInput{
+		"tool_name":   "mcp__desktop__run",
+		"tool_input":  map[string]any{},
+		"tool_use_id": "toolu_builtin",
+		"mcp_server":  map[string]any{"name": "desktop", "source": "dynamic", "built_in": true},
+	})
+
+	result, err := ParseHookInput(input)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	typed := result.(*PreToolUseHookInput)
+	if typed.McpServer == nil || !typed.McpServer.BuiltIn {
+		t.Fatalf("McpServer = %+v, want BuiltIn true", typed.McpServer)
+	}
+
+	// Absent built_in means unknown and stays false.
+	delete(input["mcp_server"].(map[string]any), "built_in")
+	result, err = ParseHookInput(input)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if result.(*PreToolUseHookInput).McpServer.BuiltIn {
+		t.Error("BuiltIn = true without built_in, want false")
+	}
+
+	data, err := json.Marshal(ToolMcpServerRef{Name: "desktop", Source: "dynamic", BuiltIn: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(data) != `{"name":"desktop","source":"dynamic","built_in":true}` {
+		t.Errorf("marshal = %s", data)
+	}
+	data, _ = json.Marshal(ToolMcpServerRef{Name: "x"})
+	if string(data) != `{"name":"x"}` {
+		t.Errorf("marshal without BuiltIn = %s", data)
+	}
+}
+
 func TestParseHookInput_PreToolUse_WithoutMcpServer(t *testing.T) {
 	input := merge(base("PreToolUse"), HookInput{
 		"tool_name":   "Bash",
