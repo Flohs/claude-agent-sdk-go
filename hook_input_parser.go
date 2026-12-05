@@ -373,8 +373,9 @@ func parseToolMcpServerRef(m map[string]any) *ToolMcpServerRef {
 		return nil
 	}
 	return &ToolMcpServerRef{
-		Name:   stringField(raw, "name"),
-		Source: stringField(raw, "source"),
+		Name:    stringField(raw, "name"),
+		Source:  stringField(raw, "source"),
+		BuiltIn: boolField(raw, "built_in"),
 	}
 }
 
