@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [4.16.0] - 2026-12-05
+
 ### Added
 
 - `ToolMcpServerRef.BuiltIn`: on a tool hook input (`PreToolUseHookInput.McpServer`, `PostToolUseHookInput.McpServer`), true when Claude Desktop or the VS Code extension started the session and says that the tool's MCP server is its own. Some of these servers run commands or control the computer, so a host should still check the server name and tool name before allowing a call. False means unknown: cloud sessions, most nested ones, older versions and some of the app's own servers leave it out. Port of TypeScript SDK v0.3.337 (found by diffing the npm `sdk.d.ts` for v0.3.336 → v0.3.337); Python SDK v0.2.190 has no equivalent. ([#935](https://github.com/Flohs/claude-agent-sdk-go/issues/935))
