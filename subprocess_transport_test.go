@@ -26,9 +26,9 @@ func TestBuildCommand_BasicFlags(t *testing.T) {
 	cmd := transport.buildCommand()
 
 	assertContains(t, cmd, "--output-format", "stream-json")
-	assertContains(t, cmd, "--permission-mode", "bypassPermissions")
-	assertContains(t, cmd, "--max-turns", "5")
-	assertContains(t, cmd, "--model", "claude-sonnet-4-5-20250514")
+	assertContainsFlagValue(t, cmd, "--permission-mode", "bypassPermissions")
+	assertContainsFlagValue(t, cmd, "--max-turns", "5")
+	assertContainsFlagValue(t, cmd, "--model", "claude-sonnet-4-5-20250514")
 	assertContains(t, cmd, "--input-format", "stream-json")
 	assertContainsFlag(t, cmd, "--verbose")
 }
@@ -43,7 +43,7 @@ func TestBuildCommand_PermissionPrompts(t *testing.T) {
 
 	cmd := transport.buildCommand()
 
-	assertContains(t, cmd, "--permission-prompts", "none")
+	assertContainsFlagValue(t, cmd, "--permission-prompts", "none")
 }
 
 func TestBuildCommand_PermissionPromptsOmittedWhenEmpty(t *testing.T) {
@@ -94,8 +94,8 @@ func TestBuildCommand_PluginDeliveryArgvDefault(t *testing.T) {
 
 		cmd := transport.buildCommand()
 
-		assertContains(t, cmd, "--plugin-dir", "/plugins/one")
-		assertContains(t, cmd, "--plugin-dir", "/plugins/two")
+		assertContainsFlagValue(t, cmd, "--plugin-dir", "/plugins/one")
+		assertContainsFlagValue(t, cmd, "--plugin-dir", "/plugins/two")
 		assertContains(t, cmd, "--plugin-skip-mcp-discovery", "/plugins/two")
 		assertNotContainsFlag(t, cmd, "--await-initialize")
 	})
@@ -113,7 +113,7 @@ func TestBuildCommand_PluginDeliveryArgvDefault(t *testing.T) {
 
 		cmd := transport.buildCommand()
 
-		assertContains(t, cmd, "--plugin-dir", "/plugins/one")
+		assertContainsFlagValue(t, cmd, "--plugin-dir", "/plugins/one")
 		assertNotContainsFlag(t, cmd, "--await-initialize")
 	})
 
@@ -139,7 +139,7 @@ func TestBuildCommand_SystemPrompt(t *testing.T) {
 			options: &Options{},
 		}
 		cmd := transport.buildCommand()
-		assertContains(t, cmd, "--system-prompt", "")
+		assertContainsFlagValue(t, cmd, "--system-prompt", "")
 	})
 
 	t.Run("string system prompt", func(t *testing.T) {
@@ -150,7 +150,7 @@ func TestBuildCommand_SystemPrompt(t *testing.T) {
 			},
 		}
 		cmd := transport.buildCommand()
-		assertContains(t, cmd, "--system-prompt", "You are helpful")
+		assertContainsFlagValue(t, cmd, "--system-prompt", "You are helpful")
 	})
 
 	t.Run("preset with append", func(t *testing.T) {
@@ -161,7 +161,7 @@ func TestBuildCommand_SystemPrompt(t *testing.T) {
 			},
 		}
 		cmd := transport.buildCommand()
-		assertContains(t, cmd, "--append-system-prompt", "extra instructions")
+		assertContainsFlagValue(t, cmd, "--append-system-prompt", "extra instructions")
 	})
 
 	t.Run("custom prompt with snapshot", func(t *testing.T) {
@@ -172,7 +172,7 @@ func TestBuildCommand_SystemPrompt(t *testing.T) {
 			},
 		}
 		cmd := transport.buildCommand()
-		assertContains(t, cmd, "--system-prompt", "You are helpful")
+		assertContainsFlagValue(t, cmd, "--system-prompt", "You are helpful")
 	})
 }
 
@@ -185,7 +185,7 @@ func TestBuildCommand_Tools(t *testing.T) {
 			},
 		}
 		cmd := transport.buildCommand()
-		assertContains(t, cmd, "--tools", "Bash,Read")
+		assertContainsFlagValue(t, cmd, "--tools", "Bash,Read")
 	})
 
 	t.Run("empty tool list", func(t *testing.T) {
@@ -196,7 +196,7 @@ func TestBuildCommand_Tools(t *testing.T) {
 			},
 		}
 		cmd := transport.buildCommand()
-		assertContains(t, cmd, "--tools", "")
+		assertContainsFlagValue(t, cmd, "--tools", "")
 	})
 
 	t.Run("tools preset", func(t *testing.T) {
@@ -207,7 +207,7 @@ func TestBuildCommand_Tools(t *testing.T) {
 			},
 		}
 		cmd := transport.buildCommand()
-		assertContains(t, cmd, "--tools", "default")
+		assertContainsFlagValue(t, cmd, "--tools", "default")
 	})
 }
 
@@ -220,7 +220,7 @@ func TestBuildCommand_ThinkingConfig(t *testing.T) {
 			},
 		}
 		cmd := transport.buildCommand()
-		assertContains(t, cmd, "--thinking", "adaptive")
+		assertContainsFlagValue(t, cmd, "--thinking", "adaptive")
 		assertNotContainsFlag(t, cmd, "--max-thinking-tokens")
 	})
 
@@ -232,7 +232,7 @@ func TestBuildCommand_ThinkingConfig(t *testing.T) {
 			},
 		}
 		cmd := transport.buildCommand()
-		assertContains(t, cmd, "--thinking", "disabled")
+		assertContainsFlagValue(t, cmd, "--thinking", "disabled")
 		assertNotContainsFlag(t, cmd, "--max-thinking-tokens")
 	})
 
@@ -244,7 +244,7 @@ func TestBuildCommand_ThinkingConfig(t *testing.T) {
 			},
 		}
 		cmd := transport.buildCommand()
-		assertContains(t, cmd, "--max-thinking-tokens", "16000")
+		assertContainsFlagValue(t, cmd, "--max-thinking-tokens", "16000")
 		assertNotContainsFlag(t, cmd, "--thinking")
 	})
 
@@ -257,7 +257,7 @@ func TestBuildCommand_ThinkingConfig(t *testing.T) {
 			},
 		}
 		cmd := transport.buildCommand()
-		assertContains(t, cmd, "--max-thinking-tokens", "8000")
+		assertContainsFlagValue(t, cmd, "--max-thinking-tokens", "8000")
 		assertNotContainsFlag(t, cmd, "--thinking")
 	})
 
@@ -271,7 +271,7 @@ func TestBuildCommand_ThinkingConfig(t *testing.T) {
 			},
 		}
 		cmd := transport.buildCommand()
-		assertContains(t, cmd, "--thinking", "adaptive")
+		assertContainsFlagValue(t, cmd, "--thinking", "adaptive")
 		assertNotContainsFlag(t, cmd, "--max-thinking-tokens")
 	})
 }
@@ -338,8 +338,8 @@ func TestBuildCommand_ResumeSessionAt(t *testing.T) {
 		},
 	}
 	cmd := transport.buildCommand()
-	assertContains(t, cmd, "--resume", "session-abc")
-	assertContains(t, cmd, "--resume-session-at", "msg-uuid-123")
+	assertContainsFlagValue(t, cmd, "--resume", "session-abc")
+	assertContainsFlagValue(t, cmd, "--resume-session-at", "msg-uuid-123")
 }
 
 func TestBuildCommand_ResumeSessionAtFlagLikeValue(t *testing.T) {
@@ -364,7 +364,7 @@ func TestBuildCommand_ResumeDropsTurn(t *testing.T) {
 		},
 	}
 	cmd := transport.buildCommand()
-	assertContains(t, cmd, "--resume-drops-turn", "prompt-uuid-456")
+	assertContainsFlagValue(t, cmd, "--resume-drops-turn", "prompt-uuid-456")
 }
 
 func TestBuildCommand_ResumeDropsTurnFlagLikeValue(t *testing.T) {
@@ -553,6 +553,18 @@ func assertContains(t *testing.T, cmd []string, flag, value string) {
 	t.Errorf("command %v does not contain %s %s", cmd, flag, value)
 }
 
+// assertContainsFlagValue checks that cmd has flag and value as one
+// "--flag=value" argument.
+func assertContainsFlagValue(t *testing.T, cmd []string, flag, value string) {
+	t.Helper()
+	for _, arg := range cmd {
+		if arg == flag+"="+value {
+			return
+		}
+	}
+	t.Errorf("command %v does not contain %s=%s", cmd, flag, value)
+}
+
 func assertContainsFlag(t *testing.T, cmd []string, flag string) {
 	t.Helper()
 	for _, arg := range cmd {
@@ -566,7 +578,7 @@ func assertContainsFlag(t *testing.T, cmd []string, flag string) {
 func assertNotContainsFlag(t *testing.T, cmd []string, flag string) {
 	t.Helper()
 	for _, arg := range cmd {
-		if arg == flag {
+		if arg == flag || strings.HasPrefix(arg, flag+"=") {
 			t.Errorf("command %v should not contain %s", cmd, flag)
 			return
 		}
@@ -582,7 +594,7 @@ func TestBuildCommand_Skills(t *testing.T) {
 			},
 		}
 		cmd := transport.buildCommand()
-		assertContains(t, cmd, "--allowedTools", "Read")
+		assertContainsFlagValue(t, cmd, "--allowedTools", "Read")
 		assertNotContainsFlag(t, cmd, "--setting-sources")
 	})
 
@@ -592,12 +604,12 @@ func TestBuildCommand_Skills(t *testing.T) {
 			options: &Options{Skills: "all"},
 		}
 		cmd := transport.buildCommand()
-		assertContains(t, cmd, "--allowedTools", "Skill")
+		assertContainsFlagValue(t, cmd, "--allowedTools", "Skill")
 		found := false
-		for i, a := range cmd {
-			if a == "--setting-sources" && i+1 < len(cmd) {
-				if !strings.Contains(cmd[i+1], "user") || !strings.Contains(cmd[i+1], "project") {
-					t.Errorf("expected user,project default, got %s", cmd[i+1])
+		for _, a := range cmd {
+			if val, ok := strings.CutPrefix(a, "--setting-sources="); ok {
+				if !strings.Contains(val, "user") || !strings.Contains(val, "project") {
+					t.Errorf("expected user,project default, got %s", val)
 				}
 				found = true
 			}
@@ -613,9 +625,9 @@ func TestBuildCommand_Skills(t *testing.T) {
 			options: &Options{Skills: []string{"pdf-tools", "image-tools"}},
 		}
 		cmd := transport.buildCommand()
-		for i, a := range cmd {
-			if a == "--allowedTools" && i+1 < len(cmd) {
-				v := cmd[i+1]
+		for _, a := range cmd {
+			if val, ok := strings.CutPrefix(a, "--allowedTools="); ok {
+				v := val
 				if !strings.Contains(v, "Skill(pdf-tools)") || !strings.Contains(v, "Skill(image-tools)") {
 					t.Errorf("expected both Skill(name) patterns, got %s", v)
 				}
@@ -634,10 +646,10 @@ func TestBuildCommand_Skills(t *testing.T) {
 			},
 		}
 		cmd := transport.buildCommand()
-		for i, a := range cmd {
-			if a == "--setting-sources" && i+1 < len(cmd) {
-				if cmd[i+1] != "local" {
-					t.Errorf("expected explicit setting-sources to be preserved, got %s", cmd[i+1])
+		for _, a := range cmd {
+			if val, ok := strings.CutPrefix(a, "--setting-sources="); ok {
+				if val != "local" {
+					t.Errorf("expected explicit setting-sources to be preserved, got %s", val)
 				}
 				return
 			}
@@ -656,9 +668,9 @@ func TestBuildCommand_Skills(t *testing.T) {
 			},
 		}
 		cmd := transport.buildCommand()
-		for i, a := range cmd {
-			if a == "--tools" && i+1 < len(cmd) {
-				v := cmd[i+1]
+		for _, a := range cmd {
+			if val, ok := strings.CutPrefix(a, "--tools="); ok {
+				v := val
 				if !strings.Contains(v, "Read") {
 					t.Errorf("expected Read in --tools, got %s", v)
 				}
@@ -680,9 +692,9 @@ func TestBuildCommand_Skills(t *testing.T) {
 			},
 		}
 		cmd := transport.buildCommand()
-		for i, a := range cmd {
-			if a == "--tools" && i+1 < len(cmd) {
-				v := cmd[i+1]
+		for _, a := range cmd {
+			if val, ok := strings.CutPrefix(a, "--tools="); ok {
+				v := val
 				count := strings.Count(v, "Skill")
 				if count != 1 {
 					t.Errorf("expected exactly one Skill in --tools, got %d in %s", count, v)
@@ -715,10 +727,10 @@ func TestBuildCommand_Skills(t *testing.T) {
 			},
 		}
 		cmd := transport.buildCommand()
-		for i, a := range cmd {
-			if a == "--tools" && i+1 < len(cmd) {
-				if cmd[i+1] != "" {
-					t.Errorf("expected empty --tools value, got %s", cmd[i+1])
+		for _, a := range cmd {
+			if val, ok := strings.CutPrefix(a, "--tools="); ok {
+				if val != "" {
+					t.Errorf("expected empty --tools value, got %s", val)
 				}
 				return
 			}
@@ -735,7 +747,7 @@ func TestBuildCommand_Skills(t *testing.T) {
 			},
 		}
 		cmd := transport.buildCommand()
-		assertContains(t, cmd, "--tools", "default")
+		assertContainsFlagValue(t, cmd, "--tools", "default")
 	})
 }
 
@@ -819,16 +831,16 @@ func TestBuildCommand_ThinkingDisplay(t *testing.T) {
 			Thinking: ThinkingConfigAdaptive{Display: ThinkingDisplaySummarized},
 		}}
 		cmd := transport.buildCommand()
-		assertContains(t, cmd, "--thinking", "adaptive")
-		assertContains(t, cmd, "--thinking-display", "summarized")
+		assertContainsFlagValue(t, cmd, "--thinking", "adaptive")
+		assertContainsFlagValue(t, cmd, "--thinking-display", "summarized")
 	})
 	t.Run("enabled with omitted display", func(t *testing.T) {
 		transport := &SubprocessTransport{cliPath: "claude", options: &Options{
 			Thinking: ThinkingConfigEnabled{BudgetTokens: 2048, Display: ThinkingDisplayOmitted},
 		}}
 		cmd := transport.buildCommand()
-		assertContains(t, cmd, "--max-thinking-tokens", "2048")
-		assertContains(t, cmd, "--thinking-display", "omitted")
+		assertContainsFlagValue(t, cmd, "--max-thinking-tokens", "2048")
+		assertContainsFlagValue(t, cmd, "--thinking-display", "omitted")
 	})
 }
 
@@ -922,9 +934,9 @@ func TestBuildCommand_SettingSources(t *testing.T) {
 		}
 		cmd := transport.buildCommand()
 		// Find the --setting-sources flag and check its value
-		for i, arg := range cmd {
-			if arg == "--setting-sources" && i+1 < len(cmd) {
-				val := cmd[i+1]
+		for _, arg := range cmd {
+			if val, ok := strings.CutPrefix(arg, "--setting-sources="); ok {
+				val := val
 				if !strings.Contains(val, "user") || !strings.Contains(val, "project") {
 					t.Errorf("expected setting sources to contain user,project, got %s", val)
 				}
@@ -1011,7 +1023,7 @@ func TestBuildCommand_DisallowedTools(t *testing.T) {
 			},
 		}
 		cmd := transport.buildCommand()
-		assertContains(t, cmd, "--disallowedTools", "mcp__myserver__*")
+		assertContainsFlagValue(t, cmd, "--disallowedTools", "mcp__myserver__*")
 	})
 
 	t.Run("tool-level spec passed through unchanged", func(t *testing.T) {
@@ -1022,7 +1034,7 @@ func TestBuildCommand_DisallowedTools(t *testing.T) {
 			},
 		}
 		cmd := transport.buildCommand()
-		assertContains(t, cmd, "--disallowedTools", "mcp__myserver__mytool")
+		assertContainsFlagValue(t, cmd, "--disallowedTools", "mcp__myserver__mytool")
 	})
 
 	t.Run("non-MCP tool passed through unchanged", func(t *testing.T) {
@@ -1033,7 +1045,7 @@ func TestBuildCommand_DisallowedTools(t *testing.T) {
 			},
 		}
 		cmd := transport.buildCommand()
-		assertContains(t, cmd, "--disallowedTools", "Bash")
+		assertContainsFlagValue(t, cmd, "--disallowedTools", "Bash")
 	})
 
 	t.Run("mixed list normalised correctly", func(t *testing.T) {
@@ -1044,7 +1056,7 @@ func TestBuildCommand_DisallowedTools(t *testing.T) {
 			},
 		}
 		cmd := transport.buildCommand()
-		assertContains(t, cmd, "--disallowedTools", "mcp__server1__*,Bash,mcp__server2__tool")
+		assertContainsFlagValue(t, cmd, "--disallowedTools", "mcp__server1__*,Bash,mcp__server2__tool")
 	})
 
 	t.Run("empty DisallowedTools omits flag", func(t *testing.T) {
@@ -1432,4 +1444,82 @@ func TestConnect_NonWindowsHost_NoBatchOrMetacharacterRefusal(t *testing.T) {
 	if strings.Contains(err.Error(), "unsafe to pass on a Windows command line") {
 		t.Errorf("Connect refused cmd.exe metacharacters on a non-Windows host: %v", err)
 	}
+}
+
+func TestBuildCommand_OptionValuesUseEqualsForm(t *testing.T) {
+	maxTurns := 3
+	transport := &SubprocessTransport{
+		cliPath: "claude",
+		options: &Options{
+			SystemPrompt:   StringPrompt("- Answer in one line."),
+			Model:          "--version",
+			FallbackModel:  "-h",
+			AddDirs:        []string{"-dir"},
+			Effort:         EffortHigh,
+			MaxTurns:       &maxTurns,
+			SettingSources: []SettingSource{SettingSourceUser},
+			Debug:          true,
+			DebugFile:      "-debug.log",
+		},
+	}
+	cmd := transport.buildCommand()
+	for _, want := range []string{
+		"--system-prompt=- Answer in one line.",
+		"--model=--version",
+		"--fallback-model=-h",
+		"--add-dir=-dir",
+		"--effort=high",
+		"--max-turns=3",
+		"--setting-sources=user",
+		"--debug-file=-debug.log",
+	} {
+		assertContainsFlag(t, cmd, want)
+	}
+	for _, unwanted := range []string{"--version", "-h", "- Answer in one line.", "-dir", "-debug.log"} {
+		assertNotContainsFlag(t, cmd, unwanted)
+	}
+	// The fixed stream-json values stay two arguments.
+	assertContains(t, cmd, "--output-format", "stream-json")
+	assertContains(t, cmd, "--input-format", "stream-json")
+}
+
+func TestBuildCommand_SettingsStaysTwoArguments(t *testing.T) {
+	transport := &SubprocessTransport{
+		cliPath: "claude",
+		options: &Options{Settings: `{"model":"x"}`},
+	}
+	assertContains(t, transport.buildCommand(), "--settings", `{"model":"x"}`)
+
+	// A dash-leading value can only be a file path: "./" keeps the same
+	// file and stops the CLI reading it as an option.
+	transport = &SubprocessTransport{
+		cliPath: "claude",
+		options: &Options{Settings: "--settings.json"},
+	}
+	cmd := transport.buildCommand()
+	assertContains(t, cmd, "--settings", "./--settings.json")
+	assertNotContainsFlag(t, cmd, "--settings.json")
+}
+
+func TestBuildCommand_TwoArgumentOptionsBindDashLeadingValues(t *testing.T) {
+	transport := &SubprocessTransport{
+		cliPath: "claude",
+		options: &Options{
+			Title:           "-draft",
+			ManagedSettings: "-managed.json",
+			McpServers:      "-mcp.json",
+		},
+	}
+	cmd := transport.buildCommand()
+	assertContainsFlag(t, cmd, "--title=-draft")
+	assertContainsFlag(t, cmd, "--managed-settings=-managed.json")
+	assertContainsFlag(t, cmd, "--mcp-config=-mcp.json")
+
+	transport = &SubprocessTransport{
+		cliPath: "claude",
+		options: &Options{Title: "draft", McpServers: "mcp.json"},
+	}
+	cmd = transport.buildCommand()
+	assertContains(t, cmd, "--title", "draft")
+	assertContains(t, cmd, "--mcp-config", "mcp.json")
 }

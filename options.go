@@ -802,6 +802,8 @@ type Options struct {
 	// set (as the CLI reads it), with or without a UTF-8 BOM, and settings
 	// that cannot be read or parsed make Connect fail with a
 	// *ConnectionError instead of being dropped (Python SDK v0.2.181).
+	// A relative path that begins with "-" is passed as "./<path>", the same
+	// file, so the CLI cannot read it as an option (Python SDK v0.2.190).
 	Settings string
 	// ManagedSettings is a JSON string of policy-tier settings forwarded to the
 	// spawned CLI in-memory. Honored below IT-controlled managed sources.

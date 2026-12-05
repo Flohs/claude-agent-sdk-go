@@ -152,7 +152,7 @@ func TestBuildCommand_McpServersViaInitializeKeepsArgvPlugins(t *testing.T) {
 	}
 	cmd := transport.buildCommand()
 	assertContainsFlag(t, cmd, "--await-initialize")
-	assertContains(t, cmd, "--plugin-dir", "/plugins/one")
+	assertContainsFlagValue(t, cmd, "--plugin-dir", "/plugins/one")
 }
 
 // runMcpDeliveryInitialize runs one initialize sending viaInit, against a
