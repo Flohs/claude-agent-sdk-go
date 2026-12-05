@@ -584,9 +584,23 @@ func (t *SubprocessTransport) callStderr(line string) {
 	t.options.Stderr(line)
 }
 
+// flagWithValue returns flag and value as one "--flag=value" argument. For
+// an option the CLI declares with a value, everything after the first "="
+// is that value, even when it is empty, begins with dashes or looks like
+// another option (e.g. resume: "--version"). buildCommand uses it for every
+// option the TypeScript and Python SDKs send this way. Port of Python SDK
+// v0.2.190.
+func flagWithValue(flag, value string) string {
+	return "--" + flag + "=" + value
+}
+
 // appendFlagValue appends a "--flag value" pair to cmd, binding dash-leading
 // values with equals-form argv ("--flag=value") so the CLI's arg parser
-// cannot mistake the value for a flag of its own (e.g. resume: "--version").
+// cannot mistake the value for a flag of its own. It is for options that
+// stay two arguments where possible: ExtraArgs (which may name a flag
+// declared without a value, for which the CLI rejects "--flag=value"),
+// --mcp-config and --managed-settings (as the TypeScript SDK sends them),
+// and the options only the Go SDK sends.
 func appendFlagValue(cmd []string, flag, value string) []string {
 	if strings.HasPrefix(value, "-") {
 		return append(cmd, "--"+flag+"="+value)
@@ -594,6 +608,9 @@ func appendFlagValue(cmd []string, flag, value string) []string {
 	return append(cmd, "--"+flag, value)
 }
 
+// buildCommand returns the CLI command line. Option values go out as one
+// "--flag=value" argument (see flagWithValue), except the fixed stream-json
+// values and where a comment below says why not.
 func (t *SubprocessTransport) buildCommand() []string {
 	cmd := []string{t.cliPath, "--output-format", "stream-json", "--verbose"}
 
@@ -601,18 +618,18 @@ func (t *SubprocessTransport) buildCommand() []string {
 
 	// System prompt
 	if opts.SystemPromptFile != "" {
-		cmd = append(cmd, "--system-prompt-file", opts.SystemPromptFile)
+		cmd = append(cmd, flagWithValue("system-prompt-file", opts.SystemPromptFile))
 	} else if opts.SystemPrompt == nil {
-		cmd = append(cmd, "--system-prompt", "")
+		cmd = append(cmd, flagWithValue("system-prompt", ""))
 	} else {
 		switch sp := opts.SystemPrompt.(type) {
 		case StringPrompt:
-			cmd = append(cmd, "--system-prompt", string(sp))
+			cmd = append(cmd, flagWithValue("system-prompt", string(sp)))
 		case CustomPrompt:
-			cmd = append(cmd, "--system-prompt", sp.Prompt)
+			cmd = append(cmd, flagWithValue("system-prompt", sp.Prompt))
 		case PresetPrompt:
 			if sp.Append != "" {
-				cmd = append(cmd, "--append-system-prompt", sp.Append)
+				cmd = append(cmd, flagWithValue("append-system-prompt", sp.Append))
 			}
 		case ContentBlocksPrompt:
 			data, err := json.Marshal([]map[string]any(sp))
@@ -623,7 +640,7 @@ func (t *SubprocessTransport) buildCommand() []string {
 					closeErr := tmpFile.Close()
 					if writeErr == nil && closeErr == nil {
 						tmpPath := tmpFile.Name()
-						cmd = append(cmd, "--system-prompt-file", tmpPath)
+						cmd = append(cmd, flagWithValue("system-prompt-file", tmpPath))
 						t.cleanupFuncs = append(t.cleanupFuncs, func() {
 							_ = os.Remove(tmpPath)
 						})
@@ -656,42 +673,42 @@ func (t *SubprocessTransport) buildCommand() []string {
 				}
 			}
 			if len(toolList) == 0 {
-				cmd = append(cmd, "--tools", "")
+				cmd = append(cmd, flagWithValue("tools", ""))
 			} else {
-				cmd = append(cmd, "--tools", strings.Join(toolList, ","))
+				cmd = append(cmd, flagWithValue("tools", strings.Join(toolList, ",")))
 			}
 		case *ToolsPreset:
-			cmd = append(cmd, "--tools", "default")
+			cmd = append(cmd, flagWithValue("tools", "default"))
 		}
 	}
 
 	effectiveAllowedTools, effectiveSettingSources := applySkillsDefaults(opts)
 	if len(effectiveAllowedTools) > 0 {
-		cmd = append(cmd, "--allowedTools", strings.Join(effectiveAllowedTools, ","))
+		cmd = append(cmd, flagWithValue("allowedTools", strings.Join(effectiveAllowedTools, ",")))
 	}
 
 	if opts.MaxTurns != nil {
-		cmd = append(cmd, "--max-turns", strconv.Itoa(*opts.MaxTurns))
+		cmd = append(cmd, flagWithValue("max-turns", strconv.Itoa(*opts.MaxTurns)))
 	}
 
 	if opts.MaxBudgetUSD != nil {
-		cmd = append(cmd, "--max-budget-usd", strconv.FormatFloat(*opts.MaxBudgetUSD, 'f', -1, 64))
+		cmd = append(cmd, flagWithValue("max-budget-usd", strconv.FormatFloat(*opts.MaxBudgetUSD, 'f', -1, 64)))
 	}
 
 	if opts.TaskBudget != nil {
-		cmd = append(cmd, "--task-budget", strconv.Itoa(*opts.TaskBudget))
+		cmd = append(cmd, flagWithValue("task-budget", strconv.Itoa(*opts.TaskBudget)))
 	}
 
 	if len(opts.DisallowedTools) > 0 {
-		cmd = append(cmd, "--disallowedTools", strings.Join(normaliseDisallowedTools(opts.DisallowedTools), ","))
+		cmd = append(cmd, flagWithValue("disallowedTools", strings.Join(normaliseDisallowedTools(opts.DisallowedTools), ",")))
 	}
 
 	if opts.Model != "" {
-		cmd = append(cmd, "--model", opts.Model)
+		cmd = append(cmd, flagWithValue("model", opts.Model))
 	}
 
 	if opts.FallbackModel != "" {
-		cmd = append(cmd, "--fallback-model", opts.FallbackModel)
+		cmd = append(cmd, flagWithValue("fallback-model", opts.FallbackModel))
 	}
 
 	if len(opts.Betas) > 0 {
@@ -699,19 +716,19 @@ func (t *SubprocessTransport) buildCommand() []string {
 		for i, b := range opts.Betas {
 			betas[i] = string(b)
 		}
-		cmd = append(cmd, "--betas", strings.Join(betas, ","))
+		cmd = append(cmd, flagWithValue("betas", strings.Join(betas, ",")))
 	}
 
 	if opts.PermissionPromptToolName != "" {
-		cmd = append(cmd, "--permission-prompt-tool", opts.PermissionPromptToolName)
+		cmd = append(cmd, flagWithValue("permission-prompt-tool", opts.PermissionPromptToolName))
 	}
 
 	if opts.PermissionPrompts != "" {
-		cmd = append(cmd, "--permission-prompts", opts.PermissionPrompts)
+		cmd = append(cmd, flagWithValue("permission-prompts", opts.PermissionPrompts))
 	}
 
 	if opts.PermissionMode != "" {
-		cmd = append(cmd, "--permission-mode", string(opts.PermissionMode))
+		cmd = append(cmd, flagWithValue("permission-mode", string(opts.PermissionMode)))
 	}
 
 	if opts.ContinueConversation {
@@ -719,28 +736,35 @@ func (t *SubprocessTransport) buildCommand() []string {
 	}
 
 	if opts.Resume != "" {
-		cmd = appendFlagValue(cmd, "resume", opts.Resume)
+		cmd = append(cmd, flagWithValue("resume", opts.Resume))
 	}
 
 	if opts.ResumeSessionAt != "" {
-		cmd = appendFlagValue(cmd, "resume-session-at", opts.ResumeSessionAt)
+		cmd = append(cmd, flagWithValue("resume-session-at", opts.ResumeSessionAt))
 	}
 
 	if opts.ResumeDropsTurn != "" {
-		cmd = appendFlagValue(cmd, "resume-drops-turn", opts.ResumeDropsTurn)
+		cmd = append(cmd, flagWithValue("resume-drops-turn", opts.ResumeDropsTurn))
 	}
 
 	if opts.SessionID != "" {
-		cmd = appendFlagValue(cmd, "session-id", opts.SessionID)
+		cmd = append(cmd, flagWithValue("session-id", opts.SessionID))
 	}
 
 	if opts.Title != "" {
-		cmd = append(cmd, "--title", opts.Title)
+		cmd = appendFlagValue(cmd, "title", opts.Title)
 	}
 
 	// Settings and sandbox
 	settingsValue := t.buildSettingsValue()
 	if settingsValue != "" {
+		// Two arguments: Claude Code 2.0.69 and earlier ignore
+		// "--settings=<value>". A value starting with "-" can only be a file
+		// path (JSON starts with "{"), so "./" keeps the same file and stops
+		// the CLI reading it as an option. Port of Python SDK v0.2.190.
+		if strings.HasPrefix(settingsValue, "-") {
+			settingsValue = "./" + settingsValue
+		}
 		cmd = append(cmd, "--settings", settingsValue)
 	}
 
@@ -756,11 +780,11 @@ func (t *SubprocessTransport) buildCommand() []string {
 		}
 	}
 	if managedSettings != "" {
-		cmd = append(cmd, "--managed-settings", managedSettings)
+		cmd = appendFlagValue(cmd, "managed-settings", managedSettings)
 	}
 
 	for _, dir := range opts.AddDirs {
-		cmd = append(cmd, "--add-dir", dir)
+		cmd = append(cmd, flagWithValue("add-dir", dir))
 	}
 
 	// MCP servers
@@ -773,11 +797,11 @@ func (t *SubprocessTransport) buildCommand() []string {
 			if serversForCLI, _ := splitMcpServersForDelivery(opts); len(serversForCLI) > 0 {
 				mcpConfig := map[string]any{"mcpServers": serversForCLI}
 				data, _ := json.Marshal(mcpConfig)
-				cmd = append(cmd, "--mcp-config", string(data))
+				cmd = appendFlagValue(cmd, "mcp-config", string(data))
 			}
 		case string:
 			if servers != "" {
-				cmd = append(cmd, "--mcp-config", servers)
+				cmd = appendFlagValue(cmd, "mcp-config", servers)
 			}
 		}
 	}
@@ -816,7 +840,7 @@ func (t *SubprocessTransport) buildCommand() []string {
 		for i, s := range effectiveSettingSources {
 			sources[i] = string(s)
 		}
-		cmd = append(cmd, "--setting-sources", strings.Join(sources, ","))
+		cmd = append(cmd, flagWithValue("setting-sources", strings.Join(sources, ",")))
 	}
 
 	// Plugins. With PluginDelivery "initialize", the list is sent over
@@ -832,9 +856,9 @@ func (t *SubprocessTransport) buildCommand() []string {
 	if !pluginsViaInit {
 		for _, plugin := range opts.Plugins {
 			if plugin.Type == "local" {
-				cmd = append(cmd, "--plugin-dir", plugin.Path)
+				cmd = append(cmd, flagWithValue("plugin-dir", plugin.Path))
 				if plugin.SkipMcpDiscovery {
-					cmd = append(cmd, "--plugin-skip-mcp-discovery", plugin.Path)
+					cmd = appendFlagValue(cmd, "plugin-skip-mcp-discovery", plugin.Path)
 				}
 			}
 		}
@@ -843,7 +867,7 @@ func (t *SubprocessTransport) buildCommand() []string {
 	if opts.Debug {
 		cmd = append(cmd, "--debug")
 		if opts.DebugFile != "" {
-			cmd = append(cmd, "--debug-file", opts.DebugFile)
+			cmd = append(cmd, flagWithValue("debug-file", opts.DebugFile))
 		}
 	}
 
@@ -861,23 +885,23 @@ func (t *SubprocessTransport) buildCommand() []string {
 	if opts.Thinking != nil {
 		switch tc := opts.Thinking.(type) {
 		case ThinkingConfigAdaptive:
-			cmd = append(cmd, "--thinking", "adaptive")
+			cmd = append(cmd, flagWithValue("thinking", "adaptive"))
 			thinkingDisplay = tc.Display
 		case ThinkingConfigDisabled:
-			cmd = append(cmd, "--thinking", "disabled")
+			cmd = append(cmd, flagWithValue("thinking", "disabled"))
 		case ThinkingConfigEnabled:
-			cmd = append(cmd, "--max-thinking-tokens", strconv.Itoa(tc.BudgetTokens))
+			cmd = append(cmd, flagWithValue("max-thinking-tokens", strconv.Itoa(tc.BudgetTokens)))
 			thinkingDisplay = tc.Display
 		}
 	} else if opts.MaxThinkingTokens != nil {
-		cmd = append(cmd, "--max-thinking-tokens", strconv.Itoa(*opts.MaxThinkingTokens))
+		cmd = append(cmd, flagWithValue("max-thinking-tokens", strconv.Itoa(*opts.MaxThinkingTokens)))
 	}
 	if thinkingDisplay != "" {
-		cmd = append(cmd, "--thinking-display", string(thinkingDisplay))
+		cmd = append(cmd, flagWithValue("thinking-display", string(thinkingDisplay)))
 	}
 
 	if opts.Effort != "" {
-		cmd = append(cmd, "--effort", string(opts.Effort))
+		cmd = append(cmd, flagWithValue("effort", string(opts.Effort)))
 	}
 
 	// Output format / JSON schema
@@ -894,25 +918,25 @@ func (t *SubprocessTransport) buildCommand() []string {
 						closeErr := tmpFile.Close()
 						if writeErr == nil && closeErr == nil {
 							tmpPath := tmpFile.Name()
-							cmd = append(cmd, "--json-schema-file", tmpPath)
+							cmd = appendFlagValue(cmd, "json-schema-file", tmpPath)
 							t.cleanupFuncs = append(t.cleanupFuncs, func() {
 								_ = os.Remove(tmpPath)
 							})
 						} else {
 							_ = os.Remove(tmpFile.Name())
 							// Fall back to inline if temp file write/close failed.
-							cmd = append(cmd, "--json-schema", string(data))
+							cmd = append(cmd, flagWithValue("json-schema", string(data)))
 						}
 					} else {
 						// Fall back to inline if temp file creation failed.
-						cmd = append(cmd, "--json-schema", string(data))
+						cmd = append(cmd, flagWithValue("json-schema", string(data)))
 					}
 				}
 			}
 		case "json_schema_file":
 			if path, ok := opts.OutputFormat["path"]; ok {
 				if pathStr, ok := path.(string); ok && pathStr != "" {
-					cmd = append(cmd, "--json-schema-file", pathStr)
+					cmd = appendFlagValue(cmd, "json-schema-file", pathStr)
 				}
 			}
 		}
@@ -922,7 +946,7 @@ func (t *SubprocessTransport) buildCommand() []string {
 	if opts.ToolConfig != nil {
 		data, err := json.Marshal(opts.ToolConfig)
 		if err == nil && string(data) != "{}" && string(data) != "null" {
-			cmd = append(cmd, "--tool-config", string(data))
+			cmd = appendFlagValue(cmd, "tool-config", string(data))
 		}
 	}
 
