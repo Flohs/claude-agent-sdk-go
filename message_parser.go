@@ -508,6 +508,30 @@ func parseSystemMessage(data map[string]any) (Message, error) {
 	}
 }
 
+// parsePermissionDenials reads a result's permission_denials array. Entries
+// that are not objects are skipped; nil when the field is absent or not an
+// array.
+func parsePermissionDenials(v any) []PermissionDenial {
+	raw, ok := v.([]any)
+	if !ok {
+		return nil
+	}
+	out := make([]PermissionDenial, 0, len(raw))
+	for _, item := range raw {
+		m, ok := item.(map[string]any)
+		if !ok {
+			continue
+		}
+		out = append(out, PermissionDenial{
+			ToolName:          stringField(m, "tool_name"),
+			ToolUseID:         stringField(m, "tool_use_id"),
+			ToolInput:         mapField(m, "tool_input"),
+			AutoModeUnchecked: AutoModeUnchecked(stringField(m, "auto_mode_unchecked")),
+		})
+	}
+	return out
+}
+
 func parseResultMessage(data map[string]any) (*ResultMessage, error) {
 	msg := &ResultMessage{
 		Subtype:        stringField(data, "subtype"),
@@ -598,6 +622,7 @@ func parseResultMessage(data map[string]any) (*ResultMessage, error) {
 
 	msg.QueuedTurnCount = optionalIntField(data, "queued_turn_count")
 	msg.ResultIndex = optionalIntField(data, "result_index")
+	msg.PermissionDenials = parsePermissionDenials(data["permission_denials"])
 
 	if cost, ok := data["total_cost_usd"].(float64); ok {
 		msg.TotalCostUSD = &cost
