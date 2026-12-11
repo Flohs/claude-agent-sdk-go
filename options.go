@@ -445,9 +445,59 @@ type SandboxNetworkConfig struct {
 	StrictAllowlist *bool `json:"strictAllowlist,omitempty"`
 	// AllowManagedDomainsOnly restricts traffic to organization-managed domains.
 	AllowManagedDomainsOnly *bool `json:"allowManagedDomainsOnly,omitempty"`
-	// AllowMachLookup permits mach port lookup (macOS only).
-	AllowMachLookup *bool `json:"allowMachLookup,omitempty"`
+	// AllowMachLookup is ignored and no longer sent.
+	//
+	// Deprecated: Claude Code takes allowMachLookup as a list of service
+	// names, and a bool there failed its settings validation, which rejected
+	// all of the settings. Use AllowMachLookupServices instead.
+	AllowMachLookup *bool `json:"-"`
+	// AllowMachLookupServices (macOS only) lists additional XPC/Mach service
+	// names sandboxed commands may look up, with trailing-wildcard prefix
+	// matching (e.g. "com.apple.CoreSimulator.*"). Needed by tools that
+	// communicate via XPC, such as the iOS Simulator or Playwright. Each
+	// entry lets sandboxed commands reach a service outside the sandbox, and
+	// the sandbox does not confine what that service does for them. Sent as
+	// allowMachLookup.
+	AllowMachLookupServices []string `json:"allowMachLookup,omitempty"`
+	// TLSTerminate (experimental) turns on TLS termination in the sandbox's
+	// network proxy, so its per-request filter can see HTTPS request bodies.
+	// Only honored from user, managed/policy or CLI (--settings) settings.
+	// Port of Python SDK v0.2.191.
+	TLSTerminate *SandboxTLSTerminateConfig `json:"tlsTerminate,omitempty"`
 }
+
+// SandboxTLSTerminateConfig is the CA certificate and key the sandbox's
+// network proxy uses for TLS termination. Leave both empty to have the
+// sandbox generate a certificate for the session (on native Windows, a
+// persistent CA the sandbox runtime manages). Port of Python SDK v0.2.191.
+type SandboxTLSTerminateConfig struct {
+	// CACertPath is the path to the CA certificate.
+	CACertPath string `json:"caCertPath,omitempty"`
+	// CAKeyPath is the path to the CA private key.
+	CAKeyPath string `json:"caKeyPath,omitempty"`
+}
+
+// SandboxRipgrepConfig is a custom ripgrep command for the sandbox. Port of
+// Python SDK v0.2.191.
+type SandboxRipgrepConfig struct {
+	// Command is the ripgrep executable to run.
+	Command string `json:"command"`
+	// Args are the arguments to pass to it.
+	Args []string `json:"args,omitempty"`
+}
+
+// SandboxCredentialsPreset selects the built-in list of credential stores
+// that sandboxed commands may not read. See
+// [SandboxCredentialsConfig.Preset].
+type SandboxCredentialsPreset string
+
+const (
+	// SandboxCredentialsPresetStandard denies the known credential stores,
+	// as Filesystem.DenyRead would. Claude Code's default.
+	SandboxCredentialsPresetStandard SandboxCredentialsPreset = "standard"
+	// SandboxCredentialsPresetNone turns the built-in list off.
+	SandboxCredentialsPresetNone SandboxCredentialsPreset = "none"
+)
 
 // SandboxIgnoreViolations specifies sandbox violations to leave unreported.
 // It maps a command pattern ("*" matches every command) to substrings of the
@@ -474,6 +524,14 @@ type SandboxFilesystemConfig struct {
 	AllowRead []string `json:"allowRead,omitempty"`
 	// AllowManagedReadPathsOnly, when true, restricts reads to AllowRead entries only.
 	AllowManagedReadPathsOnly *bool `json:"allowManagedReadPathsOnly,omitempty"`
+	// Disabled (macOS and Linux/WSL only), when true, turns off filesystem
+	// isolation while keeping network isolation. That also drops the read
+	// protection of DenyRead and of credentials file deny entries. Only
+	// honored from user, managed/policy or CLI (--settings) settings, and
+	// only managed settings can set it when they configure the sandbox's
+	// filesystem, a credentials file deny entry or a "standard" credentials
+	// preset. Port of Python SDK v0.2.191.
+	Disabled *bool `json:"disabled,omitempty"`
 }
 
 // SandboxCredentialFileEntry declares a single file or directory path to
@@ -607,8 +665,23 @@ type SandboxSigv4Policy struct {
 // Files listed in Files and variables listed in EnvVars are unset ("deny")
 // or masked with a sentinel value ("mask"); see SandboxCredentialFileEntry
 // and SandboxCredentialEnvVarEntry. Only explicitly listed entries are
-// restricted — there is no built-in deny list.
+// restricted by these lists; Preset controls Claude Code's built-in list of
+// credential stores.
 type SandboxCredentialsConfig struct {
+	// Preset controls whether sandboxed commands are kept from reading the
+	// known credential stores: SSH, AWS, Google Cloud, Azure, Okta, Vault,
+	// Terraform, GnuPG and Claude Code's sign-in tokens, in their default
+	// places in the home folder and, on Windows, %APPDATA% (in ~/.ssh,
+	// known_hosts, allowed_signers and up to 100 *.pub files stay readable).
+	// SandboxCredentialsPresetStandard, the default, denies them as
+	// Filesystem.DenyRead would, so Filesystem.AllowRead can open one store
+	// again; SandboxCredentialsPresetNone turns the list off. Environment
+	// variables, the macOS Keychain and Windows Credential Manager are not
+	// covered. In managed settings, "standard" also keeps users from setting
+	// Filesystem.Disabled. Only honored from user, managed/policy or CLI
+	// (--settings) settings. Empty leaves it out. Port of TypeScript SDK
+	// v0.3.341.
+	Preset  SandboxCredentialsPreset       `json:"preset,omitempty"`
 	Files   []SandboxCredentialFileEntry   `json:"files,omitempty"`
 	EnvVars []SandboxCredentialEnvVarEntry `json:"envVars,omitempty"`
 	// AllowPlaintextInject allows sentinel-to-real substitution on the
@@ -672,6 +745,17 @@ type SandboxSettings struct {
 	// File paths are denied for reads; environment variables are unset.
 	// Port of TypeScript SDK v0.3.187.
 	Credentials *SandboxCredentialsConfig `json:"credentials,omitempty"`
+	// AllowAppleEvents (macOS only) lets sandboxed commands send Apple
+	// Events, as open, osascript and browser-based sign-in flows need. This
+	// removes code-execution isolation: sandboxed commands can then launch
+	// other applications unsandboxed with no prompt. Default false. Only
+	// honored from user, managed/policy or CLI (--settings) settings. Port
+	// of Python SDK v0.2.191.
+	AllowAppleEvents *bool `json:"allowAppleEvents,omitempty"`
+	// Ripgrep sets a custom ripgrep command. Only honored from user,
+	// managed/policy or CLI (--settings) settings. Port of Python SDK
+	// v0.2.191.
+	Ripgrep *SandboxRipgrepConfig `json:"ripgrep,omitempty"`
 }
 
 // Options configures a Claude SDK query or client.
