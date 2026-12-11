@@ -107,6 +107,8 @@ type query struct {
 	excludeDynamicSections bool
 	systemPromptSnapshot   bool
 	forwardSubagentText    bool
+	// askWhenAutoModeCannotCheck mirrors Options.AskWhenAutoModeCannotCheck.
+	askWhenAutoModeCannotCheck bool
 	// pluginDelivery and plugins mirror Options.PluginDelivery/Options.Plugins.
 	// When pluginDelivery is "initialize" and plugins is non-empty, the
 	// initialize control request includes a "plugins" key so the CLI (started
@@ -176,18 +178,19 @@ type hookMatcherInternal struct {
 }
 
 type queryConfig struct {
-	transport              Transport
-	canUseTool             CanUseToolFunc
-	hooks                  map[HookEvent][]HookMatcher
-	mcpServers             map[string]*McpSdkServerConfig
-	initTimeout            float64
-	agents                 map[string]AgentDefinition
-	excludeDynamicSections bool
-	systemPromptSnapshot   bool
-	forwardSubagentText    bool
-	pluginDelivery         string
-	plugins                []SdkPluginConfig
-	mcpServersViaInit      map[string]any
+	transport                  Transport
+	canUseTool                 CanUseToolFunc
+	hooks                      map[HookEvent][]HookMatcher
+	mcpServers                 map[string]*McpSdkServerConfig
+	initTimeout                float64
+	agents                     map[string]AgentDefinition
+	excludeDynamicSections     bool
+	systemPromptSnapshot       bool
+	forwardSubagentText        bool
+	askWhenAutoModeCannotCheck bool
+	pluginDelivery             string
+	plugins                    []SdkPluginConfig
+	mcpServersViaInit          map[string]any
 	// sessionStore, when non-nil, enables transcript mirroring. projectsDir
 	// is the base directory the CLI emits transcript filePath values under
 	// (resolved by [getProjectsDir]). loadTimeoutMs caps the batcher's
@@ -227,30 +230,31 @@ func newQuery(cfg queryConfig) *query {
 	}
 
 	q := &query{
-		transport:               cfg.transport,
-		canUseTool:              cfg.canUseTool,
-		hookCallbacks:           make(map[string]HookCallback),
-		hookCallbackTimeouts:    make(map[string]time.Duration),
-		pendingEvents:           make(map[string]chan struct{}),
-		pendingResults:          make(map[string]any),
-		inFlightControlRequests: make(map[string]struct{}),
-		inFlightTasks:           make(map[string]struct{}),
-		messageCh:               make(chan map[string]any, 100),
-		initTimeout:             initTimeout,
-		firstResultCh:           make(chan struct{}),
-		mainResultCh:            make(chan struct{}),
-		stateChangedCh:          make(chan struct{}, 1),
-		streamCloseTimeout:      streamCloseTimeoutMs / 1000.0,
-		excludeDynamicSections:  cfg.excludeDynamicSections,
-		systemPromptSnapshot:    cfg.systemPromptSnapshot,
-		forwardSubagentText:     cfg.forwardSubagentText,
-		pluginDelivery:          cfg.pluginDelivery,
-		plugins:                 cfg.plugins,
-		mcpServersViaInit:       cfg.mcpServersViaInit,
-		flushTimeout:            flushTimeout,
-		stderrCallback:          cfg.stderr,
-		ctx:                     ctx,
-		cancelFn:                cancel,
+		transport:                  cfg.transport,
+		canUseTool:                 cfg.canUseTool,
+		hookCallbacks:              make(map[string]HookCallback),
+		hookCallbackTimeouts:       make(map[string]time.Duration),
+		pendingEvents:              make(map[string]chan struct{}),
+		pendingResults:             make(map[string]any),
+		inFlightControlRequests:    make(map[string]struct{}),
+		inFlightTasks:              make(map[string]struct{}),
+		messageCh:                  make(chan map[string]any, 100),
+		initTimeout:                initTimeout,
+		firstResultCh:              make(chan struct{}),
+		mainResultCh:               make(chan struct{}),
+		stateChangedCh:             make(chan struct{}, 1),
+		streamCloseTimeout:         streamCloseTimeoutMs / 1000.0,
+		excludeDynamicSections:     cfg.excludeDynamicSections,
+		systemPromptSnapshot:       cfg.systemPromptSnapshot,
+		forwardSubagentText:        cfg.forwardSubagentText,
+		askWhenAutoModeCannotCheck: cfg.askWhenAutoModeCannotCheck,
+		pluginDelivery:             cfg.pluginDelivery,
+		plugins:                    cfg.plugins,
+		mcpServersViaInit:          cfg.mcpServersViaInit,
+		flushTimeout:               flushTimeout,
+		stderrCallback:             cfg.stderr,
+		ctx:                        ctx,
+		cancelFn:                   cancel,
 	}
 
 	if cfg.sessionStore != nil {
@@ -828,6 +832,7 @@ func (q *query) handleCanUseTool(request map[string]any, requestID string) (map[
 		Description:             stringField(request, "description"),
 		SuppressAlwaysAllowRule: boolField(request, "suppress_always_allow_rule"),
 		DefaultToNo:             boolField(request, "default_to_no"),
+		AutoModeUnchecked:       boolField(request, "auto_mode_unchecked"),
 		McpServer:               parseToolMcpServerRef(request),
 	}
 	if suggestions, ok := request["permission_suggestions"].([]any); ok {
@@ -1012,6 +1017,10 @@ func (q *query) initialize() (map[string]any, error) {
 
 	if q.forwardSubagentText {
 		request["forwardSubagentText"] = true
+	}
+
+	if q.askWhenAutoModeCannotCheck {
+		request["askWhenAutoModeCannotCheck"] = true
 	}
 
 	if q.pluginDelivery == "initialize" && len(q.plugins) > 0 {

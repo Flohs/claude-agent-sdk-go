@@ -131,17 +131,18 @@ func Query(ctx context.Context, prompt string, opts *Options) (<-chan Message, <
 
 		// Create query handler
 		q := newQuery(queryConfig{
-			transport:              transport,
-			canUseTool:             configuredOpts.CanUseTool,
-			hooks:                  configuredOpts.Hooks,
-			mcpServers:             sdkServers,
-			agents:                 configuredOpts.Agents,
-			excludeDynamicSections: excludeDynamic,
-			systemPromptSnapshot:   snapshot,
-			forwardSubagentText:    configuredOpts.ForwardSubagentText,
-			pluginDelivery:         configuredOpts.PluginDelivery,
-			plugins:                configuredOpts.Plugins,
-			mcpServersViaInit:      mcpServersViaInit(&configuredOpts),
+			transport:                  transport,
+			canUseTool:                 configuredOpts.CanUseTool,
+			hooks:                      configuredOpts.Hooks,
+			mcpServers:                 sdkServers,
+			agents:                     configuredOpts.Agents,
+			excludeDynamicSections:     excludeDynamic,
+			systemPromptSnapshot:       snapshot,
+			forwardSubagentText:        configuredOpts.ForwardSubagentText,
+			askWhenAutoModeCannotCheck: configuredOpts.AskWhenAutoModeCannotCheck,
+			pluginDelivery:             configuredOpts.PluginDelivery,
+			plugins:                    configuredOpts.Plugins,
+			mcpServersViaInit:          mcpServersViaInit(&configuredOpts),
 		})
 
 		q.start()
@@ -332,17 +333,18 @@ func Startup(ctx context.Context, opts *Options) (*WarmQuery, error) {
 	}
 
 	q := newQuery(queryConfig{
-		transport:              transport,
-		canUseTool:             configuredOpts.CanUseTool,
-		hooks:                  configuredOpts.Hooks,
-		mcpServers:             sdkServers,
-		agents:                 configuredOpts.Agents,
-		excludeDynamicSections: excludeDynamic,
-		systemPromptSnapshot:   snapshot,
-		forwardSubagentText:    configuredOpts.ForwardSubagentText,
-		pluginDelivery:         configuredOpts.PluginDelivery,
-		plugins:                configuredOpts.Plugins,
-		mcpServersViaInit:      mcpServersViaInit(&configuredOpts),
+		transport:                  transport,
+		canUseTool:                 configuredOpts.CanUseTool,
+		hooks:                      configuredOpts.Hooks,
+		mcpServers:                 sdkServers,
+		agents:                     configuredOpts.Agents,
+		excludeDynamicSections:     excludeDynamic,
+		systemPromptSnapshot:       snapshot,
+		forwardSubagentText:        configuredOpts.ForwardSubagentText,
+		askWhenAutoModeCannotCheck: configuredOpts.AskWhenAutoModeCannotCheck,
+		pluginDelivery:             configuredOpts.PluginDelivery,
+		plugins:                    configuredOpts.Plugins,
+		mcpServersViaInit:          mcpServersViaInit(&configuredOpts),
 	})
 	q.start()
 
