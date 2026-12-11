@@ -816,7 +816,9 @@ type Options struct {
 	// PermissionMode controls tool execution permissions. Used as the fallback
 	// for tools not matched by AllowedTools or DisallowedTools.
 	PermissionMode PermissionMode
-	// ContinueConversation continues the most recent conversation.
+	// ContinueConversation continues the most recent conversation. With a
+	// SessionStore, that is the store's most recent session, and a store
+	// with none starts a new session (the local transcripts are not used).
 	ContinueConversation bool
 	// Resume resumes a specific session by ID.
 	Resume string

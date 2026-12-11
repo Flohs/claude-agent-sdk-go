@@ -731,7 +731,12 @@ func (t *SubprocessTransport) buildCommand() []string {
 		cmd = append(cmd, flagWithValue("permission-mode", string(opts.PermissionMode)))
 	}
 
-	if opts.ContinueConversation {
+	// With a SessionStore, the store decides what to continue: a session it
+	// has was already rewritten to --resume before the spawn. Otherwise
+	// start fresh, as materializeResumeSession documents, rather than let
+	// the CLI continue a local transcript the store never saw. Port of
+	// Python SDK v0.2.191.
+	if opts.ContinueConversation && opts.SessionStore == nil {
 		cmd = append(cmd, "--continue")
 	}
 
