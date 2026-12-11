@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- `Options.AskWhenAutoModeCannotCheck` and `ToolPermissionContext.AutoModeUnchecked`: with the option set, sent as `askWhenAutoModeCannotCheck` in the `initialize` request, Claude Code sends a tool call to `CanUseTool` instead of refusing it where auto mode's safety check isn't available, such as behind a gateway that drops it, and marks it `AutoModeUnchecked` (`auto_mode_unchecked` on the `can_use_tool` request). Set the option only if a person answers: a callback that allows everything runs the call with no check. Calls stay refused when the check fails or times out, and under auto mode deny rules. An allow of an unchecked call covers that call only, so Claude Code drops permission updates sent with it. Port of TypeScript SDK v0.3.339 (found by diffing the npm `sdk.d.ts` for v0.3.337 → v0.3.339; v0.3.338 was not published); Python SDK v0.2.191 has no equivalent. ([#944](https://github.com/Flohs/claude-agent-sdk-go/issues/944))
+
 ## [4.16.0] - 2026-12-05
 
 ### Added

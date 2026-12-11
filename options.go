@@ -900,6 +900,18 @@ type Options struct {
 	// nested transcript. Matches the TypeScript SDK's forwardSubagentText.
 	// Port of Python SDK commit c97420c (anthropics/claude-agent-sdk-python#1206).
 	ForwardSubagentText bool
+	// AskWhenAutoModeCannotCheck, when true, asks Claude Code to send a tool
+	// call to CanUseTool, with ToolPermissionContext.AutoModeUnchecked set,
+	// where auto mode's safety check isn't available (such as behind a
+	// gateway that drops it), instead of refusing the call. Set it only if a
+	// person answers: a callback that allows everything runs the call with no
+	// check. Calls stay refused when the check fails or times out, and under
+	// auto mode deny rules. Needs CanUseTool. Sent as
+	// askWhenAutoModeCannotCheck in the initialize request; on a session with
+	// several clients, the first client to attach decides, and later
+	// initializes do not change it. Older CLIs ignore it. Port of TypeScript
+	// SDK v0.3.339.
+	AskWhenAutoModeCannotCheck bool
 	// VerbatimPrompts, when true, marks every outgoing user message (a string
 	// prompt or a message from a streamed prompt, including AppendMessage)
 	// "client_composed" so Claude Code delivers the text exactly as given: no

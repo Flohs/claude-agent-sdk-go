@@ -279,6 +279,12 @@ type ToolPermissionContext struct {
 	// to declining (no digit-shortcut auto-accept). Port of TypeScript SDK
 	// v0.3.242.
 	DefaultToNo bool
+	// AutoModeUnchecked is true when auto mode's safety check did not run
+	// for this call, as when Options.AskWhenAutoModeCannotCheck is set and
+	// the check isn't available. Show the call to a person. An allow covers
+	// this call only, so Claude Code drops any UpdatedPermissions sent with
+	// it. Port of TypeScript SDK v0.3.339.
+	AutoModeUnchecked bool
 	// McpServer identifies the MCP server the requested tool belongs to. Nil
 	// for built-in tools. Callers can key trust on McpServer.Source == "sdk"
 	// to distinguish an in-process server the host itself defined via
