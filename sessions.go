@@ -1,6 +1,8 @@
 package claude
 
 import (
+	"bufio"
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/json"
@@ -10,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"sort"
 	"strings"
 	"time"
@@ -432,8 +435,13 @@ func simpleHash(s string) string {
 	return string(out)
 }
 
+// fullSanitize returns the sanitized form of a path, before any truncation.
+func fullSanitize(name string) string {
+	return sanitizeRE.ReplaceAllString(name, "-")
+}
+
 func sanitizePath(name string) string {
-	sanitized := sanitizeRE.ReplaceAllString(name, "-")
+	sanitized := fullSanitize(name)
 	if len(sanitized) <= maxSanitizedLength {
 		return sanitized
 	}
@@ -488,6 +496,15 @@ func canonicalizePath(d string) string {
 	return normalizeNFC(abs)
 }
 
+// findProjectDir returns the project directory under the projects
+// directory that holds projectPath's sessions, or "" if there is none.
+//
+// It tolerates hash mismatches for long paths (over maxSanitizedLength
+// characters once sanitized): older CLI builds used Bun.hash for the
+// directory suffix where this SDK uses simpleHash. When the exact directory
+// doesn't exist, it falls back to directories with the same truncated
+// prefix. Two long paths can share that prefix, so a candidate is returned
+// only if its sessions record projectPath. Port of Python SDK v0.2.191.
 func findProjectDir(projectPath string) string {
 	exact := getProjectDir(projectPath)
 	if info, err := os.Stat(exact); err == nil && info.IsDir() {
@@ -499,19 +516,107 @@ func findProjectDir(projectPath string) string {
 		return ""
 	}
 
-	prefix := sanitized[:maxSanitizedLength]
+	prefix := normCase(sanitized[:maxSanitizedLength] + "-")
 	projectsDir := getProjectsDir()
-	entries, err := os.ReadDir(projectsDir)
+	entries, err := os.ReadDir(projectsDir) // sorted by name
 	if err != nil {
 		return ""
 	}
 
 	for _, entry := range entries {
-		if entry.IsDir() && strings.HasPrefix(entry.Name(), prefix+"-") {
-			return filepath.Join(projectsDir, entry.Name())
+		if !entry.IsDir() || !strings.HasPrefix(normCase(entry.Name()), prefix) {
+			continue
+		}
+		candidate := filepath.Join(projectsDir, entry.Name())
+		if dirBelongsToProject(candidate, projectPath) {
+			return candidate
 		}
 	}
 	return ""
+}
+
+// normCase folds case on Windows, whose file names are case-insensitive,
+// and returns s unchanged elsewhere.
+func normCase(s string) string {
+	if runtime.GOOS == "windows" {
+		return strings.ToLower(s)
+	}
+	return s
+}
+
+// dirBelongsToProject reports whether any session in projectDir was stored
+// under projectPath. Paths are compared in their full sanitized form, as
+// the TypeScript SDK does. A directory with no recorded path does not
+// match. Port of Python SDK v0.2.191.
+func dirBelongsToProject(projectDir, projectPath string) bool {
+	wanted := normCase(fullSanitize(projectPath))
+	entries, err := os.ReadDir(projectDir)
+	if err != nil {
+		return false
+	}
+	for _, entry := range entries {
+		if !entry.Type().IsRegular() || !strings.HasSuffix(entry.Name(), ".jsonl") {
+			continue
+		}
+		cwd := readSessionProjectPath(filepath.Join(projectDir, entry.Name()))
+		if cwd != "" && normCase(fullSanitize(normalizeNFC(cwd))) == wanted {
+			return true
+		}
+	}
+	return false
+}
+
+// readSessionProjectPath returns the project path a session file was
+// stored under, or "" if it records none: the last "relocated" entry's
+// relocatedCwd (the CLI's /cd keeps the original cwd on earlier entries),
+// else the first entry's cwd. Lines are parsed and only top-level fields
+// count, because tool inputs and results are nested objects that can carry
+// the same keys earlier in the line. Port of Python SDK v0.2.191.
+func readSessionProjectPath(filePath string) string {
+	lite := readSessionLite(filePath)
+	if lite == nil {
+		return ""
+	}
+	lines := strings.Split(lite.tail, "\n")
+	for i := len(lines) - 1; i >= 0; i-- {
+		if !strings.Contains(lines[i], `"relocatedCwd"`) {
+			continue
+		}
+		entry := parseTranscriptEntry([]byte(lines[i]))
+		if cwd, ok := entry["relocatedCwd"].(string); ok && entry["type"] == "relocated" {
+			return cwd
+		}
+	}
+
+	// Line by line rather than from lite.head: a long first prompt can push
+	// the first complete entry with a cwd past the head window.
+	f, err := os.Open(filePath)
+	if err != nil {
+		return ""
+	}
+	defer func() { _ = f.Close() }()
+	r := bufio.NewReader(f)
+	for {
+		line, err := r.ReadBytes('\n')
+		if bytes.Contains(line, []byte(`"cwd"`)) {
+			if cwd, ok := parseTranscriptEntry(line)["cwd"].(string); ok {
+				return cwd
+			}
+		}
+		if err != nil {
+			return ""
+		}
+	}
+}
+
+// parseTranscriptEntry parses one transcript line, or returns nil if it is
+// not a JSON object.
+func parseTranscriptEntry(line []byte) map[string]any {
+	var entry map[string]any
+	if err := json.Unmarshal(line, &entry); err != nil {
+		return nil
+	}
+	return entry
 }
 
 type liteSessionFile struct {
@@ -852,61 +957,23 @@ func listSessionsForProject(directory string, offset int, limit *int, includeWor
 		return applySortAndLimit(sessions, offset, limit)
 	}
 
-	// Worktree-aware scanning
-	projectsDir := getProjectsDir()
-	allDirents, err := os.ReadDir(projectsDir)
-	if err != nil {
-		projectDir := findProjectDir(canonicalDir)
-		if projectDir == "" {
-			return nil
-		}
-		sessions := readSessionsFromDir(projectDir, canonicalDir)
-		return applySortAndLimit(sessions, offset, limit)
-	}
-
+	// The user's actual directory first (handles subdirectories like
+	// /repo/packages/my-app), then each worktree, resolved the same way as
+	// GetSessionInfo and the mutation helpers resolve them. Port of Python
+	// SDK v0.2.191.
 	var allSessions []SDKSessionInfo
 	seenDirs := make(map[string]bool)
-
-	// Always include the user's actual directory
-	canonicalProjectDir := findProjectDir(canonicalDir)
-	if canonicalProjectDir != "" {
-		dirBase := filepath.Base(canonicalProjectDir)
-		seenDirs[dirBase] = true
-		sessions := readSessionsFromDir(canonicalProjectDir, canonicalDir)
-		allSessions = append(allSessions, sessions...)
-	}
-
-	type indexedWT struct {
-		path   string
-		prefix string
-	}
-	indexed := make([]indexedWT, 0, len(worktreePaths))
-	for _, wt := range worktreePaths {
-		indexed = append(indexed, indexedWT{path: wt, prefix: sanitizePath(wt)})
-	}
-	sort.Slice(indexed, func(i, j int) bool {
-		return len(indexed[i].prefix) > len(indexed[j].prefix)
-	})
-
-	for _, entry := range allDirents {
-		if !entry.IsDir() {
+	for _, path := range append([]string{canonicalDir}, worktreePaths...) {
+		projectDir := findProjectDir(path)
+		if projectDir == "" {
 			continue
 		}
-		dirName := entry.Name()
+		dirName := normCase(filepath.Base(projectDir))
 		if seenDirs[dirName] {
 			continue
 		}
-
-		for _, iwt := range indexed {
-			isMatch := dirName == iwt.prefix ||
-				(len(iwt.prefix) >= maxSanitizedLength && strings.HasPrefix(dirName, iwt.prefix[:maxSanitizedLength]+"-"))
-			if isMatch {
-				seenDirs[dirName] = true
-				sessions := readSessionsFromDir(filepath.Join(projectsDir, dirName), iwt.path)
-				allSessions = append(allSessions, sessions...)
-				break
-			}
-		}
+		seenDirs[dirName] = true
+		allSessions = append(allSessions, readSessionsFromDir(projectDir, path)...)
 	}
 
 	deduped := deduplicateBySessionID(allSessions)
