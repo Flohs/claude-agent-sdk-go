@@ -3150,6 +3150,12 @@ type ServerCapabilities struct {
 	// v0.3.324). Empty on CLIs that predate this field. Port of
 	// TypeScript SDK v0.3.205 / v0.3.219.
 	Capabilities []string `json:"capabilities,omitempty"`
+	// ResumesDeferredTool is true when this session (a resume) will start a
+	// turn with no prompt for a tool call that a PreToolUse hook deferred,
+	// and a result follows that turn. The call's hook callbacks answer over
+	// stdin, which [Client] keeps open until Close. False otherwise and on
+	// CLIs that predate the field. Port of TypeScript SDK v0.3.339.
+	ResumesDeferredTool bool `json:"resumes_deferred_tool,omitempty"`
 }
 
 // SessionMessage represents a user or assistant message from a session transcript.

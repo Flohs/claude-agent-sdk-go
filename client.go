@@ -969,6 +969,9 @@ func (c *Client) GetServerCapabilities() *ServerCapabilities {
 			}
 		}
 	}
+	if v, ok := c.q.initializationResult["resumes_deferred_tool"].(bool); ok {
+		caps.ResumesDeferredTool = v
+	}
 	return caps
 }
 

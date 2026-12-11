@@ -35,6 +35,28 @@ func TestGetServerCapabilities_PopulatesCapabilities(t *testing.T) {
 	}
 }
 
+// TestGetServerCapabilities_PopulatesResumesDeferredTool verifies that
+// resumes_deferred_tool from the initialization result is surfaced, and is
+// false when absent or not a bool. Port of TypeScript SDK v0.3.339.
+func TestGetServerCapabilities_PopulatesResumesDeferredTool(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		result map[string]any
+		want   bool
+	}{
+		{"true", map[string]any{"resumes_deferred_tool": true}, true},
+		{"absent", map[string]any{}, false},
+		{"not a bool", map[string]any{"resumes_deferred_tool": "true"}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c := &Client{q: &query{initializationResult: tc.result}}
+			if got := c.GetServerCapabilities().ResumesDeferredTool; got != tc.want {
+				t.Fatalf("ResumesDeferredTool = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
 // TestGetServerCapabilities_PopulatesClaudeCodeVersion verifies that
 // claude_code_version from the initialization result is surfaced, and is empty
 // on CLIs that omit it. Port of TypeScript SDK v0.3.296.
