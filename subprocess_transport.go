@@ -873,6 +873,11 @@ func (t *SubprocessTransport) buildCommand() []string {
 
 	// Extra args
 	for flag, value := range opts.ExtraArgs {
+		if flag == "settings" && t.mergesSettings() {
+			// settingsValue merged it; a second --settings flag would
+			// replace the merged value. Port of Python SDK v0.2.191.
+			continue
+		}
 		if value == "" {
 			cmd = append(cmd, "--"+flag)
 		} else {
@@ -1055,23 +1060,32 @@ func (t *SubprocessTransport) buildSettingsValue() string {
 // UTF-8 BOM, as the CLI reads it. Settings that cannot be loaded are an
 // error: launching without them would drop the caller's permission rules
 // and hooks. Port of Python SDK v0.2.181.
+//
+// When the SDK merges, ExtraArgs["settings"] stands in for an unset
+// Options.Settings, and buildCommand does not send it as a flag of its own:
+// Claude Code reads only the last --settings flag, so a second one would
+// replace the merged value. Port of Python SDK v0.2.191.
 func (t *SubprocessTransport) settingsValue() (string, error) {
-	hasSettings := t.options.Settings != ""
+	settings := t.options.Settings
 	hasSandbox := t.options.Sandbox != nil
 	hasWorkflowSizeGuideline := t.options.WorkflowSizeGuideline != ""
+	if settings == "" && t.mergesSettings() {
+		settings = t.options.ExtraArgs["settings"]
+	}
+	hasSettings := settings != ""
 
 	if !hasSettings && !hasSandbox && !hasWorkflowSizeGuideline {
 		return "", nil
 	}
 
 	if hasSettings && !hasSandbox && !hasWorkflowSizeGuideline {
-		return t.options.Settings, nil
+		return settings, nil
 	}
 
 	settingsObj := make(map[string]any)
 
 	if hasSettings {
-		data := []byte(strings.TrimSpace(t.options.Settings))
+		data := []byte(strings.TrimSpace(settings))
 		if !bytes.HasPrefix(data, []byte("{")) || !bytes.HasSuffix(data, []byte("}")) {
 			// A file path.
 			path := string(data)
@@ -1098,7 +1112,13 @@ func (t *SubprocessTransport) settingsValue() (string, error) {
 	}
 
 	if hasSandbox {
-		settingsObj["sandbox"] = t.options.Sandbox
+		merged, err := mergeSandboxSettings(settingsObj["sandbox"], t.options.Sandbox)
+		if err != nil {
+			return "", &ConnectionError{SDKError: SDKError{
+				Message: fmt.Sprintf("Failed to build settings: %v", err),
+			}}
+		}
+		settingsObj["sandbox"] = merged
 	}
 
 	if hasWorkflowSizeGuideline {
@@ -1112,6 +1132,162 @@ func (t *SubprocessTransport) settingsValue() (string, error) {
 		}}
 	}
 	return string(data), nil
+}
+
+// mergesSettings reports whether the SDK builds the --settings value itself,
+// merging Options.Sandbox or Options.WorkflowSizeGuideline into the settings.
+func (t *SubprocessTransport) mergesSettings() bool {
+	return t.options.Sandbox != nil || t.options.WorkflowSizeGuideline != ""
+}
+
+// sandboxCombinedLists are the lists in a sandbox block, by dotted path,
+// that Options.Sandbox adds to instead of replacing: the settings' entries
+// come first, then the option's, with repeated strings dropped. The option
+// replaces every other list, since combining an allow-list,
+// excludedCommands or an ignoreViolations entry would allow, exempt or hide
+// more than the option chose. Port of Python SDK v0.2.191.
+var sandboxCombinedLists = map[string]bool{
+	"filesystem.denyRead":   true,
+	"filesystem.denyWrite":  true,
+	"network.deniedDomains": true,
+	"credentials.files":     true,
+	"credentials.envVars":   true,
+}
+
+// sandboxReplacedWhole are the objects in a sandbox block that
+// Options.Sandbox replaces whole instead of merging key by key: each
+// describes one ripgrep command or one certificate and key pair, so mixing
+// halves from two places would pair one side's command or certificate with
+// the other side's arguments or key. Port of Python SDK v0.2.191.
+var sandboxReplacedWhole = map[string]bool{
+	"ripgrep":              true,
+	"network.tlsTerminate": true,
+}
+
+// sandboxProxyPorts are the network keys naming the caller's own proxy.
+var sandboxProxyPorts = []string{"httpProxyPort", "socksProxyPort"}
+
+// mergeSandboxSettings merges sandbox over base, the sandbox block of the
+// settings (anything but a JSON object counts as empty), and returns the
+// merged block. base may be changed; sandbox is not.
+//
+// A key sandbox sets replaces the value from base and keys it leaves out
+// keep it; nested objects merge key by key, except those in
+// sandboxReplacedWhole, and the lists in sandboxCombinedLists are combined.
+// Two values from base are then dropped where they would undo the option:
+// filesystem.disabled: true, when sandbox sets Filesystem, a credentials
+// file entry or the "standard" credentials preset but not
+// Filesystem.Disabled; and network.httpProxyPort or network.socksProxyPort,
+// when sandbox sets Network.AllowedDomains, Network.DeniedDomains or
+// Network.StrictAllowlist true but not that port, since traffic through the
+// settings' own proxy would skip those lists. Port of Python SDK v0.2.191
+// and TypeScript SDK v0.3.341.
+func mergeSandboxSettings(base any, sandbox *SandboxSettings) (map[string]any, error) {
+	data, err := json.Marshal(sandbox)
+	if err != nil {
+		return nil, err
+	}
+	var option map[string]any
+	if err := json.Unmarshal(data, &option); err != nil {
+		return nil, err
+	}
+	option, _ = withoutNulls(option).(map[string]any)
+	merged := mergeSandboxBlock(base, option, "")
+
+	optionFS, setsFS := option["filesystem"].(map[string]any)
+	credentials, _ := option["credentials"].(map[string]any)
+	files, _ := credentials["files"].([]any)
+	// Entries with mode "mask" count too: Claude Code denies reads instead
+	// where it can't mask the path, such as a directory or a glob.
+	configuresFS := setsFS || len(files) > 0 || credentials["preset"] == string(SandboxCredentialsPresetStandard)
+	_, setsDisabled := optionFS["disabled"]
+	if mergedFS, ok := merged["filesystem"].(map[string]any); ok && configuresFS && !setsDisabled && mergedFS["disabled"] == true {
+		delete(mergedFS, "disabled")
+	}
+
+	optionNet, _ := option["network"].(map[string]any)
+	mergedNet, _ := merged["network"].(map[string]any)
+	denied, _ := optionNet["deniedDomains"].([]any)
+	_, setsAllowed := optionNet["allowedDomains"]
+	if mergedNet != nil && (setsAllowed || len(denied) > 0 || optionNet["strictAllowlist"] == true) {
+		for _, port := range sandboxProxyPorts {
+			if _, ok := optionNet[port]; !ok {
+				delete(mergedNet, port)
+			}
+		}
+	}
+	return merged, nil
+}
+
+// mergeSandboxBlock merges option over base at the dotted path; see
+// mergeSandboxSettings. Maps from base are copied, not changed.
+func mergeSandboxBlock(base any, option map[string]any, path string) map[string]any {
+	merged := make(map[string]any)
+	if b, ok := base.(map[string]any); ok {
+		for k, v := range b {
+			merged[k] = v
+		}
+	}
+	for key, value := range option {
+		keyPath := key
+		if path != "" {
+			keyPath = path + "." + key
+		}
+		existingList, existingIsList := merged[key].([]any)
+		valueList, valueIsList := value.([]any)
+		existingMap, existingIsMap := merged[key].(map[string]any)
+		valueMap, valueIsMap := value.(map[string]any)
+		switch {
+		case sandboxCombinedLists[keyPath] && existingIsList && valueIsList:
+			merged[key] = combineSandboxLists(existingList, valueList)
+		case existingIsMap && valueIsMap && !sandboxReplacedWhole[keyPath]:
+			merged[key] = mergeSandboxBlock(existingMap, valueMap, keyPath)
+		default:
+			merged[key] = value
+		}
+	}
+	return merged
+}
+
+// combineSandboxLists returns base followed by option, dropping repeated
+// strings; other entries, such as credential objects, are all kept.
+func combineSandboxLists(base, option []any) []any {
+	combined := make([]any, 0, len(base)+len(option))
+	seen := make(map[string]bool)
+	for _, entry := range append(append([]any{}, base...), option...) {
+		if s, ok := entry.(string); ok {
+			if seen[s] {
+				continue
+			}
+			seen[s] = true
+		}
+		combined = append(combined, entry)
+	}
+	return combined
+}
+
+// withoutNulls returns v with every JSON null map value and list entry
+// removed, at any depth: a null in the sandbox option means "not set".
+func withoutNulls(v any) any {
+	switch x := v.(type) {
+	case map[string]any:
+		out := make(map[string]any, len(x))
+		for k, e := range x {
+			if e != nil {
+				out[k] = withoutNulls(e)
+			}
+		}
+		return out
+	case []any:
+		out := make([]any, 0, len(x))
+		for _, e := range x {
+			if e != nil {
+				out = append(out, withoutNulls(e))
+			}
+		}
+		return out
+	}
+	return v
 }
 
 // findCLI locates the Claude Code CLI binary.

@@ -1038,6 +1038,22 @@ type Options struct {
 	// included. With Enabled true the run then ends with the same error
 	// result as a sandbox that cannot start, unless FailIfUnavailable is
 	// false (TypeScript SDK v0.3.323).
+	//
+	// When Settings also has a sandbox block, Sandbox is merged over it key
+	// by key: a key Sandbox sets replaces the value from Settings, and keys
+	// it leaves out keep it. The lists filesystem.denyRead,
+	// filesystem.denyWrite, network.deniedDomains, credentials.files and
+	// credentials.envVars are combined instead, and ripgrep and
+	// network.tlsTerminate are replaced whole. Two values from Settings are
+	// dropped where they would undo this option: filesystem.disabled: true,
+	// when Sandbox sets Filesystem, a credentials file entry or the
+	// "standard" credentials preset but not Filesystem.Disabled; and
+	// network.httpProxyPort or network.socksProxyPort, when Sandbox sets
+	// Network.AllowedDomains, Network.DeniedDomains or
+	// Network.StrictAllowlist true but not that port. ExtraArgs["settings"]
+	// is used in place of an empty Settings and is not sent as a second
+	// --settings flag, which would replace the merged value; the same holds
+	// with WorkflowSizeGuideline. Port of Python SDK v0.2.191.
 	Sandbox *SandboxSettings
 	// WorkflowSizeGuideline sets an advisory size guideline for the dynamic
 	// workflows Claude writes: WorkflowSizeGuidelineSmall aims for fewer than
