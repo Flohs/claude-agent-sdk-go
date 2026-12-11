@@ -40,9 +40,9 @@ const defaultLoadTimeoutMs = 10000
 // Returns (nil, nil) when no materialization is needed (no store, neither
 // Resume nor ContinueConversation, empty list, or invalid UUID). In those
 // cases the caller falls through to the normal no-store resume/spawn path;
-// for ContinueConversation this produces a fresh session (matching the CLI
-// behavior with no history), and for an explicit Resume the CLI receives
-// the value unchanged.
+// for ContinueConversation with a store this produces a fresh session
+// (buildCommand sends no --continue when a SessionStore is set), and for
+// an explicit Resume the CLI receives the value unchanged.
 //
 // Returns an error if a store call fails or times out. Partial failures
 // clean up the temp dir before returning.
@@ -95,8 +95,8 @@ func materializeResumeSession(ctx context.Context, opts *Options) (*materialized
 			return nil, rerr
 		}
 		if resolved == "" {
-			// Empty list → fall through to the CLI's ordinary --continue
-			// behavior (which will start a fresh session).
+			// Empty list → fall through; buildCommand sends no --continue
+			// with a SessionStore, so the CLI starts a fresh session.
 			return nil, nil
 		}
 		sessionID = resolved
