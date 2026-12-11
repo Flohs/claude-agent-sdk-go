@@ -884,9 +884,15 @@ func (q *query) handleCanUseTool(request map[string]any, requestID string) (map[
 		return resp, nil
 
 	case PermissionResultDeny:
+		// Claude Code can put this message in an error tool result, and the
+		// API refuses one with empty content. Port of Python SDK v0.2.191.
+		message := r.Message
+		if strings.TrimSpace(message) == "" {
+			message = fmt.Sprintf("Permission to use %s has been denied.", toolName)
+		}
 		resp := map[string]any{
 			"behavior": "deny",
-			"message":  r.Message,
+			"message":  message,
 		}
 		if r.Interrupt {
 			resp["interrupt"] = true
