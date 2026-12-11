@@ -223,6 +223,9 @@ func (PermissionResultAllow) permissionResultMarker() {}
 
 // PermissionResultDeny denies tool execution.
 type PermissionResultDeny struct {
+	// Message says why the call was denied. If it is empty or only
+	// whitespace, the SDK sends "Permission to use <tool> has been denied."
+	// instead (Python SDK v0.2.191).
 	Message   string `json:"message,omitempty"`
 	Interrupt bool   `json:"interrupt,omitempty"`
 	// DecisionClassification says who decided this deny:
