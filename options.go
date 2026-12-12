@@ -1068,13 +1068,23 @@ type Options struct {
 	// it leaves out keep it. The lists filesystem.denyRead,
 	// filesystem.denyWrite, network.deniedDomains, credentials.files and
 	// credentials.envVars are combined instead, and ripgrep and
-	// network.tlsTerminate are replaced whole. Two values from Settings are
+	// network.tlsTerminate are replaced whole. Values from Settings are
 	// dropped where they would undo this option: filesystem.disabled: true,
 	// when Sandbox sets Filesystem, a credentials file entry or the
-	// "standard" credentials preset but not Filesystem.Disabled; and
+	// "standard" credentials preset but not Filesystem.Disabled;
 	// network.httpProxyPort or network.socksProxyPort, when Sandbox sets
 	// Network.AllowedDomains, Network.DeniedDomains or
-	// Network.StrictAllowlist true but not that port. ExtraArgs["settings"]
+	// Network.StrictAllowlist true but not that port; and a
+	// filesystem.allowRead entry at or inside a path in
+	// Filesystem.DenyRead, when Sandbox sets no Filesystem.AllowRead (an
+	// empty one counts as unset). To keep such a path readable, list it in
+	// Filesystem.AllowRead. An entry that is not an absolute path is
+	// dropped too. A wildcard entry is judged by the folder before the
+	// wildcard, and is also dropped when that folder contains a denied path,
+	// even one the wildcard cannot match; a trailing "/**" only names the
+	// folder. Paths are compared case-insensitively after expanding a
+	// leading "~"; links are not followed, and wildcards in DenyRead are not
+	// expanded (TypeScript SDK v0.3.346). ExtraArgs["settings"]
 	// is used in place of an empty Settings and is not sent as a second
 	// --settings flag, which would replace the merged value; the same holds
 	// with WorkflowSizeGuideline. Port of Python SDK v0.2.191.

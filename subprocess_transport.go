@@ -1185,8 +1185,11 @@ var sandboxProxyPorts = []string{"httpProxyPort", "socksProxyPort"}
 // Filesystem.Disabled; and network.httpProxyPort or network.socksProxyPort,
 // when sandbox sets Network.AllowedDomains, Network.DeniedDomains or
 // Network.StrictAllowlist true but not that port, since traffic through the
-// settings' own proxy would skip those lists. Port of Python SDK v0.2.191
-// and TypeScript SDK v0.3.341.
+// settings' own proxy would skip those lists. A filesystem.allowRead entry
+// from base is also dropped when it would re-open a path in sandbox's
+// Filesystem.DenyRead, unless sandbox sets Filesystem.AllowRead; see
+// allowReadOutsideDenied. Port of Python SDK v0.2.191 and TypeScript SDK
+// v0.3.341 and v0.3.346.
 func mergeSandboxSettings(base any, sandbox *SandboxSettings) (map[string]any, error) {
 	data, err := json.Marshal(sandbox)
 	if err != nil {
@@ -1210,6 +1213,14 @@ func mergeSandboxSettings(base any, sandbox *SandboxSettings) (map[string]any, e
 		delete(mergedFS, "disabled")
 	}
 
+	if mergedFS, ok := merged["filesystem"].(map[string]any); ok {
+		_, setsAllowRead := optionFS["allowRead"]
+		denyRead, _ := optionFS["denyRead"].([]any)
+		if allowRead, ok := mergedFS["allowRead"].([]any); ok && !setsAllowRead && len(denyRead) > 0 {
+			mergedFS["allowRead"] = allowReadOutsideDenied(allowRead, denyRead)
+		}
+	}
+
 	optionNet, _ := option["network"].(map[string]any)
 	mergedNet, _ := merged["network"].(map[string]any)
 	denied, _ := optionNet["deniedDomains"].([]any)
@@ -1222,6 +1233,83 @@ func mergeSandboxSettings(base any, sandbox *SandboxSettings) (map[string]any, e
 		}
 	}
 	return merged, nil
+}
+
+// sandboxReadPathWildcard matches an allowRead path from the first segment
+// that holds a wildcard to the end, leaving the folder before the wildcard.
+var sandboxReadPathWildcard = regexp.MustCompile(`(?s)[^\\/]*[*?\[].*$`)
+
+// sandboxTrailingGlobStar matches a trailing "/**", which only names the
+// folder before it.
+var sandboxTrailingGlobStar = regexp.MustCompile(`[\\/]\*\*$`)
+
+// allowReadOutsideDenied returns the allowRead entries from the settings
+// that do not re-open a path in the option's denyRead: an entry is dropped
+// when it is at or inside a denied path, when it is not an absolute path,
+// and, for an entry with a wildcard, when the folder before the wildcard is
+// inside a denied path or contains one. Entries that are not strings are
+// kept. Links are not followed and wildcards in denyRead are not expanded.
+// Port of TypeScript SDK v0.3.346.
+func allowReadOutsideDenied(allowRead, denyRead []any) []any {
+	var denied []string
+	for _, d := range denyRead {
+		if s, ok := d.(string); ok {
+			denied = append(denied, normalizeSandboxReadPath(s))
+		}
+	}
+	kept := make([]any, 0, len(allowRead))
+	for _, entry := range allowRead {
+		s, ok := entry.(string)
+		if !ok {
+			kept = append(kept, entry)
+			continue
+		}
+		path := normalizeSandboxReadPath(s)
+		folder := sandboxReadPathWildcard.ReplaceAllString(path, "")
+		drop := false
+		for _, d := range denied {
+			if !filepath.IsAbs(path) || pathAtOrInside(folder, d) || (folder != path && pathAtOrInside(d, folder)) {
+				drop = true
+				break
+			}
+		}
+		if !drop {
+			kept = append(kept, entry)
+		}
+	}
+	return kept
+}
+
+// normalizeSandboxReadPath prepares a sandbox read path for comparison: it
+// trims spaces, expands a leading "~", turns a trailing "/**" into the
+// folder, cleans the path and lowercases it.
+func normalizeSandboxReadPath(p string) string {
+	p = strings.TrimSpace(p)
+	if p == "~" || strings.HasPrefix(p, "~/") || strings.HasPrefix(p, `~\`) {
+		if home, err := os.UserHomeDir(); err == nil {
+			p = home + p[1:]
+		}
+	}
+	p = sandboxTrailingGlobStar.ReplaceAllString(p, "/")
+	return strings.ToLower(filepath.Clean(p))
+}
+
+// pathAtOrInside reports whether path is dir or inside it, resolving
+// relative paths against the working directory.
+func pathAtOrInside(path, dir string) bool {
+	absPath, err := filepath.Abs(path)
+	if err != nil {
+		return false
+	}
+	absDir, err := filepath.Abs(dir)
+	if err != nil {
+		return false
+	}
+	rel, err := filepath.Rel(absDir, absPath)
+	if err != nil {
+		return false
+	}
+	return rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) && !filepath.IsAbs(rel)
 }
 
 // mergeSandboxBlock merges option over base at the dotted path; see
