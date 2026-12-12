@@ -1951,3 +1951,48 @@ func TestParseHookInput_Interrupt_NoVia(t *testing.T) {
 		t.Errorf("Via: got %q, want empty", m.Via)
 	}
 }
+
+func TestParseHookInput_ModelAndContextWindow(t *testing.T) {
+	in, err := ParseHookInput(HookInput{
+		"hook_event_name": "PreToolUse",
+		"tool_name":       "Bash",
+		"model":           "claude-opus-4-8[1m]",
+		"context_window":  map[string]any{"context_window_size": float64(1000000)},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := in.(*PreToolUseHookInput)
+	if p.Model != "claude-opus-4-8[1m]" {
+		t.Errorf("Model = %q, want claude-opus-4-8[1m]", p.Model)
+	}
+	if p.ContextWindow == nil || p.ContextWindow.ContextWindowSize != 1000000 {
+		t.Errorf("ContextWindow = %v, want size 1000000", p.ContextWindow)
+	}
+
+	start, _ := ParseHookInput(HookInput{"hook_event_name": "SessionStart", "source": "startup", "model": "claude-sonnet-4-6"})
+	s := start.(*SessionStartHookInput)
+	if s.Model != "claude-sonnet-4-6" || s.ContextWindow != nil {
+		t.Errorf("SessionStart Model = %q, ContextWindow = %v; want model and nil window", s.Model, s.ContextWindow)
+	}
+
+	stop, _ := ParseHookInput(HookInput{"hook_event_name": "Stop"})
+	st := stop.(*StopHookInput)
+	if st.Model != "" || st.ContextWindow != nil {
+		t.Errorf("absent fields: Model = %q, ContextWindow = %v; want empty", st.Model, st.ContextWindow)
+	}
+
+	b, err := json.Marshal(st)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m map[string]any
+	if err := json.Unmarshal(b, &m); err != nil {
+		t.Fatal(err)
+	}
+	for _, k := range []string{"model", "context_window"} {
+		if _, ok := m[k]; ok {
+			t.Errorf("%s should be omitted from JSON when unset", k)
+		}
+	}
+}
