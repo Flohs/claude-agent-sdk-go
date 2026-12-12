@@ -403,7 +403,7 @@ func (t *SubprocessTransport) ReadMessages(ctx context.Context) <-chan map[strin
 					code := exitErr.ExitCode()
 					stderrTail := t.stderrBuf.tail()
 					procErr := &ProcessError{
-						SDKError: SDKError{Message: "Command failed" + mcpAwaitInitializeExitHint(t.options, stderrTail)},
+						SDKError: SDKError{Message: "Command failed" + mcpAwaitInitializeExitHint(t.options, stderrTail) + settingsDeliveryExitHint(t.options, stderrTail)},
 						ExitCode: &code,
 						Stderr:   stderrTail,
 					}
@@ -762,7 +762,8 @@ func (t *SubprocessTransport) buildCommand() []string {
 
 	// Settings and sandbox
 	settingsValue := t.buildSettingsValue()
-	if settingsValue != "" {
+	settingsOnStdin := t.settingsViaInit(settingsValue)
+	if settingsValue != "" && !settingsOnStdin {
 		// Two arguments: Claude Code 2.0.69 and earlier ignore
 		// "--settings=<value>". A value starting with "-" can only be a file
 		// path (JSON starts with "{"), so "./" keeps the same file and stops
@@ -855,8 +856,14 @@ func (t *SubprocessTransport) buildCommand() []string {
 	// McpServersDelivery "initialize" likewise needs --await-initialize.
 	_, mcpViaInit := splitMcpServersForDelivery(opts)
 	pluginsViaInit := opts.PluginDelivery == "initialize" && len(opts.Plugins) > 0
-	if pluginsViaInit || len(mcpViaInit) > 0 {
+	if pluginsViaInit || len(mcpViaInit) > 0 || settingsOnStdin {
 		cmd = append(cmd, "--await-initialize")
+	}
+	// SettingsDelivery "initialize": the settings go in the initialize
+	// request (see query.go's initialize()) instead of --settings. Port of
+	// TypeScript SDK v0.3.346.
+	if settingsOnStdin {
+		cmd = append(cmd, flagWithValue("initialize-fields", "settings"))
 	}
 	if !pluginsViaInit {
 		for _, plugin := range opts.Plugins {
@@ -1137,6 +1144,17 @@ func (t *SubprocessTransport) settingsValue() (string, error) {
 		}}
 	}
 	return string(data), nil
+}
+
+// settingsViaInit reports whether value, the --settings value, is sent in
+// the initialize request instead (SettingsDelivery "initialize"; see
+// settingsViaInit in options.go).
+func (t *SubprocessTransport) settingsViaInit(value string) bool {
+	opts := t.options
+	if opts == nil || opts.SettingsDelivery != SettingsDeliveryInitialize || hasSdkURLExtraArg(opts.ExtraArgs) {
+		return false
+	}
+	return inlineSettingsObject(value) != nil
 }
 
 // mergesSettings reports whether the SDK builds the --settings value itself,
@@ -1608,6 +1626,23 @@ func mcpAwaitInitializeExitHint(opts *Options, stderrTail string) string {
 	return ". McpServersDelivery \"initialize\" sends MCP servers over stdin (--await-initialize), " +
 		"which needs Claude Code 2.1.326 or newer: update the Claude Code you start, or set " +
 		"McpServersDelivery to \"argv\", which puts the servers' Env and Headers on its command line"
+}
+
+// settingsDeliveryExitHint explains a CLI exit caused by SettingsDelivery
+// "initialize" on a Claude Code too old to know --initialize-fields or
+// --await-initialize, or returns "" for any other exit. Port of TypeScript
+// SDK v0.3.346.
+func settingsDeliveryExitHint(opts *Options, stderrTail string) string {
+	if !strings.Contains(stderrTail, "unknown option '--initialize-fields") &&
+		!strings.Contains(stderrTail, "unknown option '--await-initialize'") {
+		return ""
+	}
+	if settingsViaInit(opts) == nil {
+		return ""
+	}
+	return ". SettingsDelivery \"initialize\" sends settings over stdin (--initialize-fields=settings), " +
+		"which needs Claude Code 2.1.327 or newer: update the Claude Code you start, or set " +
+		"SettingsDelivery to \"argv\", which puts the settings on its command line"
 }
 
 var versionRegexp = regexp.MustCompile(`^([0-9]+\.[0-9]+\.[0-9]+)`)

@@ -143,6 +143,7 @@ func Query(ctx context.Context, prompt string, opts *Options) (<-chan Message, <
 			pluginDelivery:             configuredOpts.PluginDelivery,
 			plugins:                    configuredOpts.Plugins,
 			mcpServersViaInit:          mcpServersViaInit(&configuredOpts),
+			settingsViaInit:            settingsViaInit(&configuredOpts),
 		})
 
 		q.start()
@@ -345,6 +346,7 @@ func Startup(ctx context.Context, opts *Options) (*WarmQuery, error) {
 		pluginDelivery:             configuredOpts.PluginDelivery,
 		plugins:                    configuredOpts.Plugins,
 		mcpServersViaInit:          mcpServersViaInit(&configuredOpts),
+		settingsViaInit:            settingsViaInit(&configuredOpts),
 	})
 	q.start()
 
