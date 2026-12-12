@@ -844,14 +844,63 @@ func TestApplyMaterializedOptions_SetsEnvAndResume(t *testing.T) {
 	}
 }
 
-func TestApplyMaterializedOptions_DoesNotOverrideExistingConfigDir(t *testing.T) {
+func TestApplyMaterializedOptions_OverridesCallerConfigDir(t *testing.T) {
+	// The resumed transcript lives in the temp dir, so Claude Code must read
+	// it there; the caller's dir still selects the login.
 	orig := &Options{
 		Env: map[string]string{"CLAUDE_CONFIG_DIR": "/caller/preset"},
 	}
 	mr := &materializedResume{configDir: "/tmp/fake-resume", resumeSessionID: sessionA}
 	out := applyMaterializedOptions(orig, mr)
-	if out.Env["CLAUDE_CONFIG_DIR"] != "/caller/preset" {
-		t.Errorf("pre-existing CLAUDE_CONFIG_DIR should not be overwritten, got %q", out.Env["CLAUDE_CONFIG_DIR"])
+	if out.Env["CLAUDE_CONFIG_DIR"] != "/tmp/fake-resume" {
+		t.Errorf("CLAUDE_CONFIG_DIR = %q, want the materialized dir", out.Env["CLAUDE_CONFIG_DIR"])
+	}
+	if got := out.Env["CLAUDE_SECURESTORAGE_CONFIG_DIR"]; got != "/caller/preset" {
+		t.Errorf("CLAUDE_SECURESTORAGE_CONFIG_DIR = %q, want the caller's config dir", got)
+	}
+	if orig.Env["CLAUDE_CONFIG_DIR"] != "/caller/preset" {
+		t.Error("caller's Env must not change")
+	}
+}
+
+func TestApplyMaterializedOptions_SecureStorageConfigDir(t *testing.T) {
+	const unset = "\x00unset"
+	for _, tc := range []struct {
+		name      string
+		env       map[string]string
+		inherited map[string]string // values in the process env; unset removes
+		want      string            // unset: not in Env
+	}{
+		{"caller sets it", map[string]string{"CLAUDE_SECURESTORAGE_CONFIG_DIR": "/mine", "CLAUDE_CONFIG_DIR": "/cfg"}, map[string]string{"CLAUDE_SECURESTORAGE_CONFIG_DIR": "/inherited"}, "/mine"},
+		{"caller config dir beats inherited", map[string]string{"CLAUDE_CONFIG_DIR": "/cfg"}, map[string]string{"CLAUDE_SECURESTORAGE_CONFIG_DIR": "/inherited", "CLAUDE_CONFIG_DIR": "/inh-cfg"}, "/cfg"},
+		{"inherited secure storage dir is left alone", nil, map[string]string{"CLAUDE_SECURESTORAGE_CONFIG_DIR": "/inherited", "CLAUDE_CONFIG_DIR": "/inh-cfg"}, unset},
+		{"inherited config dir", nil, map[string]string{"CLAUDE_SECURESTORAGE_CONFIG_DIR": unset, "CLAUDE_CONFIG_DIR": "/inh-cfg"}, "/inh-cfg"},
+		{"default entry", nil, map[string]string{"CLAUDE_SECURESTORAGE_CONFIG_DIR": unset, "CLAUDE_CONFIG_DIR": unset}, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			for k, v := range tc.inherited {
+				if v == unset {
+					t.Setenv(k, "")
+					_ = os.Unsetenv(k)
+				} else {
+					t.Setenv(k, v)
+				}
+			}
+			out := applyMaterializedOptions(&Options{Env: tc.env}, &materializedResume{configDir: "/tmp/fake-resume", resumeSessionID: sessionA})
+			got, ok := out.Env["CLAUDE_SECURESTORAGE_CONFIG_DIR"]
+			if tc.want == unset {
+				if ok {
+					t.Errorf("CLAUDE_SECURESTORAGE_CONFIG_DIR = %q, want it left out", got)
+				}
+				return
+			}
+			if !ok || got != tc.want {
+				t.Errorf("CLAUDE_SECURESTORAGE_CONFIG_DIR = %q (set %v), want %q", got, ok, tc.want)
+			}
+			if out.Env["CLAUDE_CONFIG_DIR"] != "/tmp/fake-resume" {
+				t.Errorf("CLAUDE_CONFIG_DIR = %q, want the materialized dir", out.Env["CLAUDE_CONFIG_DIR"])
+			}
+		})
 	}
 }
 

@@ -12,6 +12,11 @@
 ### Changed
 
 - `Options.Sandbox` merged over the `sandbox` block of `Options.Settings` now also drops a settings `filesystem.allowRead` entry that would re-open a path in `Options.Sandbox.Filesystem.DenyRead`, unless `Filesystem.AllowRead` is set (an empty one counts as unset); list a path there to keep it readable. An entry is dropped when it is at or inside a denied path or is not an absolute path; a wildcard entry is judged by the folder before the wildcard and is also dropped when that folder contains a denied path, and a trailing `/**` only names the folder. Paths are compared case-insensitively after expanding a leading `~`; links are not followed and wildcards in `DenyRead` are not expanded. Port of TypeScript SDK v0.3.346 (found by diffing the npm `sdk.d.ts` and `sdk.mjs` for v0.3.341 → v0.3.346); Python SDK v0.2.193 has no equivalent yet. ([#967](https://github.com/Flohs/claude-agent-sdk-go/issues/967))
+- A resume from `Options.SessionStore` now also sets `CLAUDE_SECURESTORAGE_CONFIG_DIR` for Claude Code, so it still finds its login in the OS credential store (the macOS Keychain entry, whose name follows the config dir) although `CLAUDE_CONFIG_DIR` points at the temporary dir holding the resumed transcript. Unless `Options.Env` sets it, it becomes `Options.Env["CLAUDE_CONFIG_DIR"]`, else an inherited `CLAUDE_SECURESTORAGE_CONFIG_DIR` is left alone, else the inherited `CLAUDE_CONFIG_DIR`, else `""` (the default entry). The copy of `.credentials.json` without its refresh token stays for Claude Code versions that predate the variable. Port of Python SDK v0.2.192 (found by diffing the PyPI sdists for v0.2.191 → v0.2.193) and TypeScript SDK v0.3.346 (found by diffing the npm `sdk.mjs` for v0.3.341 → v0.3.346). ([#969](https://github.com/Flohs/claude-agent-sdk-go/issues/969))
+
+### Fixed
+
+- A resume from `Options.SessionStore` with `Options.Env["CLAUDE_CONFIG_DIR"]` set now points Claude Code at the temporary dir holding the resumed transcript, as the TypeScript and Python SDKs do. The caller's value was kept, so Claude Code looked for the transcript where it wasn't, and the transcript mirror read a dir Claude Code didn't write to. The caller's dir still selects the login through `CLAUDE_SECURESTORAGE_CONFIG_DIR`. ([#969](https://github.com/Flohs/claude-agent-sdk-go/issues/969))
 
 ## [4.17.0] - 2026-12-11
 
