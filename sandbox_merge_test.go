@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -203,4 +204,97 @@ func TestSandboxMerge_ExtraArgsSettings(t *testing.T) {
 			t.Errorf("ExtraArgs settings not passed: %v", cmd)
 		}
 	})
+}
+
+func TestSandboxMerge_DropsAllowReadUnderOptionDenyRead(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("uses POSIX absolute paths")
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		t.Skip("no home directory")
+	}
+	settings := `{"sandbox":{"filesystem":{"allowRead":[
+		"/secrets",
+		"/Secrets/api/key.txt",
+		"/secrets-public",
+		"/data/*.csv",
+		"/srv/**",
+		"/srv/app",
+		"/srv/app/*",
+		"/secrets/**",
+		"/opt/*/conf",
+		"~/.aws/credentials",
+		"relative/path",
+		"/public",
+		42
+	],"denyWrite":["/etc"]}}}`
+	got := mergedSettings(t, &Options{
+		Settings: settings,
+		Sandbox: &SandboxSettings{Filesystem: &SandboxFilesystemConfig{
+			DenyRead: []string{"/secrets", "/data/private", "/srv/app/.env", "/opt/x/conf/key", "~/.AWS"},
+		}},
+	})
+	fs := got["sandbox"].(map[string]any)["filesystem"].(map[string]any)
+	// "/srv/**" and "/srv/app" contain a denied path but have no wildcard,
+	// so only a path at or inside a denied one drops them; "/srv/app/*"
+	// is judged by its folder, which contains "/srv/app/.env".
+	want := []any{"/secrets-public", "/srv/**", "/srv/app", "/public", float64(42)}
+	if !reflect.DeepEqual(fs["allowRead"], want) {
+		t.Errorf("allowRead = %v, want %v (home %s)", fs["allowRead"], want, home)
+	}
+	if !reflect.DeepEqual(fs["denyWrite"], []any{"/etc"}) {
+		t.Errorf("denyWrite = %v, want kept", fs["denyWrite"])
+	}
+}
+
+func TestSandboxMerge_KeepsAllowReadWhenOptionSetsItOrDeniesNothing(t *testing.T) {
+	settings := `{"sandbox":{"filesystem":{"allowRead":["/secrets/ok"]}}}`
+	for _, tc := range []struct {
+		name string
+		fs   *SandboxFilesystemConfig
+		want any
+	}{
+		{"option sets allowRead", &SandboxFilesystemConfig{DenyRead: []string{"/secrets"}, AllowRead: []string{"/secrets/mine"}}, []any{"/secrets/mine"}},
+		{"option denies nothing", &SandboxFilesystemConfig{DenyWrite: []string{"/secrets"}}, []any{"/secrets/ok"}},
+		{"denied path elsewhere", &SandboxFilesystemConfig{DenyRead: []string{"/other"}}, []any{"/secrets/ok"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := mergedSettings(t, &Options{Settings: settings, Sandbox: &SandboxSettings{Filesystem: tc.fs}})
+			fs := got["sandbox"].(map[string]any)["filesystem"].(map[string]any)
+			if !reflect.DeepEqual(fs["allowRead"], tc.want) {
+				t.Errorf("allowRead = %v, want %v", fs["allowRead"], tc.want)
+			}
+		})
+	}
+}
+
+func TestSandboxMerge_AllowReadAllDroppedLeavesEmptyList(t *testing.T) {
+	got := mergedSettings(t, &Options{
+		Settings: `{"sandbox":{"filesystem":{"allowRead":["/secrets/a"]}}}`,
+		Sandbox:  &SandboxSettings{Filesystem: &SandboxFilesystemConfig{DenyRead: []string{"/secrets"}}},
+	})
+	fs := got["sandbox"].(map[string]any)["filesystem"].(map[string]any)
+	if list, ok := fs["allowRead"].([]any); !ok || len(list) != 0 {
+		t.Errorf("allowRead = %#v, want an empty list", fs["allowRead"])
+	}
+}
+
+func TestPathAtOrInside(t *testing.T) {
+	for _, tc := range []struct {
+		path, dir string
+		want      bool
+	}{
+		{"/a/b", "/a/b", true},
+		{"/a/b/c", "/a/b", true},
+		{"/a/bc", "/a/b", false},
+		{"/a", "/a/b", false},
+		{"/a/..b", "/a", true},
+		{"/", "/", true},
+		{"/x", "/", true},
+	} {
+		if got := pathAtOrInside(filepath.FromSlash(tc.path), filepath.FromSlash(tc.dir)); got != tc.want {
+			t.Errorf("pathAtOrInside(%q, %q) = %v, want %v", tc.path, tc.dir, got, tc.want)
+		}
+	}
 }
