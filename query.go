@@ -832,6 +832,7 @@ func (q *query) handleCanUseTool(request map[string]any, requestID string) (map[
 		Description:             stringField(request, "description"),
 		SuppressAlwaysAllowRule: boolField(request, "suppress_always_allow_rule"),
 		DefaultToNo:             boolField(request, "default_to_no"),
+		NonBlocking:             boolField(request, "non_blocking"),
 		AutoModeUnchecked:       boolField(request, "auto_mode_unchecked"),
 		McpServer:               parseToolMcpServerRef(request),
 	}

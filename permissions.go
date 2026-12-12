@@ -282,6 +282,10 @@ type ToolPermissionContext struct {
 	// to declining (no digit-shortcut auto-accept). Port of TypeScript SDK
 	// v0.3.242.
 	DefaultToNo bool
+	// NonBlocking is true when Claude does not wait for the answer, as for
+	// a call that auto mode blocked in a turn that has ended. A host can
+	// leave its message box in place. Port of TypeScript SDK v0.3.346.
+	NonBlocking bool
 	// AutoModeUnchecked is true when auto mode's safety check did not run
 	// for this call, as when Options.AskWhenAutoModeCannotCheck is set and
 	// the check isn't available. Show the call to a person. An allow covers
