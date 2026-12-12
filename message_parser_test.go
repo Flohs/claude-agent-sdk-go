@@ -4130,3 +4130,29 @@ func TestParseMessage_ResultPermissionDenialsAbsentAndEmpty(t *testing.T) {
 		t.Errorf("PermissionDenials = %#v for an empty array, want empty non-nil", got)
 	}
 }
+
+func TestParseMessage_ResultPermissionDenialNobodyToAsk(t *testing.T) {
+	msg, err := ParseMessage(map[string]any{
+		"type":       "result",
+		"subtype":    "success",
+		"session_id": "s1",
+		"permission_denials": []any{
+			map[string]any{
+				"tool_name":           "Write",
+				"tool_use_id":         "toolu_1",
+				"tool_input":          map[string]any{"file_path": "/tmp/x"},
+				"auto_mode_unchecked": "nobody_to_ask",
+			},
+		},
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	r := msg.(*ResultMessage)
+	if len(r.PermissionDenials) != 1 {
+		t.Fatalf("PermissionDenials = %+v, want 1 entry", r.PermissionDenials)
+	}
+	if got := r.PermissionDenials[0].AutoModeUnchecked; got != AutoModeUncheckedNobodyToAsk {
+		t.Errorf("AutoModeUnchecked = %q, want %q", got, AutoModeUncheckedNobodyToAsk)
+	}
+}

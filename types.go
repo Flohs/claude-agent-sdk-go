@@ -2166,9 +2166,9 @@ type ResultMessage struct {
 
 func (ResultMessage) messageMarker() {}
 
-// AutoModeUnchecked says why auto mode refused a tool call without a safety
-// check; the call was not judged unsafe. New values may be added. Port of
-// TypeScript SDK v0.3.337.
+// AutoModeUnchecked says why a tool call was refused without auto mode's
+// safety check; the call was not judged unsafe. New values may be added.
+// Port of TypeScript SDK v0.3.337.
 type AutoModeUnchecked string
 
 const (
@@ -2178,6 +2178,10 @@ const (
 	// AutoModeUncheckedNoVerdict means the check gave no verdict on this
 	// call, as in an outage.
 	AutoModeUncheckedNoVerdict AutoModeUnchecked = "no_verdict"
+	// AutoModeUncheckedNobodyToAsk means that, outside auto mode, the call
+	// needed a person's approval in place of the check, and nobody could
+	// be asked. Port of TypeScript SDK v0.3.346.
+	AutoModeUncheckedNobodyToAsk AutoModeUnchecked = "nobody_to_ask"
 )
 
 // PermissionDenial is one entry of [ResultMessage.PermissionDenials]: a tool
@@ -2187,8 +2191,8 @@ type PermissionDenial struct {
 	ToolName  string         `json:"tool_name"`
 	ToolUseID string         `json:"tool_use_id"`
 	ToolInput map[string]any `json:"tool_input"`
-	// AutoModeUnchecked is set when auto mode refused the call without a
-	// safety check; it was not judged unsafe. Empty once a retry has run
+	// AutoModeUnchecked is set when the call was refused without auto
+	// mode's safety check; it was not judged unsafe. Empty once a retry has run
 	// or been judged, for every other denial, and from older CLIs.
 	AutoModeUnchecked AutoModeUnchecked `json:"auto_mode_unchecked,omitempty"`
 }
