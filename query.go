@@ -120,6 +120,10 @@ type query struct {
 	// under McpServersDelivery "initialize" (see splitMcpServersForDelivery);
 	// nil sends none.
 	mcpServersViaInit map[string]any
+	// settingsViaInit holds the settings sent in the initialize request
+	// under SettingsDelivery "initialize" (see settingsViaInit); nil
+	// otherwise.
+	settingsViaInit map[string]any
 	// lastIsErrorResultDelivered is set (and never cleared) once a result
 	// message with is_error:true has been delivered to messageCh in this
 	// query's lifetime. Together with lastErrorResultMsg (which does clear,
@@ -191,6 +195,7 @@ type queryConfig struct {
 	pluginDelivery             string
 	plugins                    []SdkPluginConfig
 	mcpServersViaInit          map[string]any
+	settingsViaInit            map[string]any
 	// sessionStore, when non-nil, enables transcript mirroring. projectsDir
 	// is the base directory the CLI emits transcript filePath values under
 	// (resolved by [getProjectsDir]). loadTimeoutMs caps the batcher's
@@ -251,6 +256,7 @@ func newQuery(cfg queryConfig) *query {
 		pluginDelivery:             cfg.pluginDelivery,
 		plugins:                    cfg.plugins,
 		mcpServersViaInit:          cfg.mcpServersViaInit,
+		settingsViaInit:            cfg.settingsViaInit,
 		flushTimeout:               flushTimeout,
 		stderrCallback:             cfg.stderr,
 		ctx:                        ctx,
@@ -1038,6 +1044,10 @@ func (q *query) initialize() (map[string]any, error) {
 		request["mcpServers"] = q.mcpServersViaInit
 	}
 
+	if q.settingsViaInit != nil {
+		request["settings"] = q.settingsViaInit
+	}
+
 	if manifests := q.mcpRouter.buildManifests(q.ctx); len(manifests) > 0 {
 		request["sdkMcpServerManifests"] = manifests
 	}
@@ -1065,6 +1075,10 @@ func (q *query) initialize() (map[string]any, error) {
 	}
 
 	if err := q.checkMcpServersApplied(response, !q.initialized); err != nil {
+		return nil, err
+	}
+
+	if err := q.checkSettingsApplied(response); err != nil {
 		return nil, err
 	}
 
@@ -1135,6 +1149,23 @@ func (q *query) checkMcpServersApplied(response map[string]any, first bool) erro
 				"otherwise check that no wrapper removes --await-initialize from the launch.")
 	}
 	return nil
+}
+
+// checkSettingsApplied checks the initialize response when settings were
+// sent in the request (SettingsDelivery "initialize"): unless Claude Code
+// answers settings_applied true, the settings it runs with are not the ones
+// sent, so initialize fails and no prompt is sent. A re-sent initialize with
+// the same settings also reads true. Port of TypeScript SDK v0.3.346.
+func (q *query) checkSettingsApplied(response map[string]any) error {
+	if q.settingsViaInit == nil {
+		return nil
+	}
+	if applied, _ := response["settings_applied"].(bool); applied {
+		return nil
+	}
+	return &ConnectionError{SDKError: SDKError{Message: "Claude Code did not confirm the settings sent in the initialize request, so the session was ended and no prompt was sent. " +
+		"For a cloud session, set SettingsDelivery to \"argv\", because a cloud session does not read them from that request. " +
+		"Otherwise update Claude Code if it is older than 2.1.327, and check that no wrapper changes the launch flags or the initialize request."}}
 }
 
 // resultErrorText picks the most informative text from an is_error result

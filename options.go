@@ -1,6 +1,7 @@
 package claude
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"sort"
@@ -835,6 +836,48 @@ type Options struct {
 	// "initialize" once the Claude Code you start is 2.1.326 or newer. Port
 	// of TypeScript SDK v0.3.326 and v0.3.333.
 	McpServersDelivery McpServersDelivery
+	// SettingsDelivery controls how inline settings reach Claude Code: the
+	// JSON object the SDK would otherwise put on the --settings flag, that
+	// is, inline Options.Settings, or any Options.Settings once merged with
+	// Options.Sandbox or Options.WorkflowSizeGuideline. A bare settings file
+	// path always goes on the command line.
+	//
+	//   - SettingsDeliveryArgv ("argv", the default; empty behaves the
+	//     same): one --settings flag. Works with any Claude Code version,
+	//     but other users of the machine can read it, and settings can hold
+	//     credentials (env).
+	//   - SettingsDeliveryInitialize ("initialize"): sent over stdin in the
+	//     initialize control request, with Claude Code started with
+	//     --await-initialize and --initialize-fields=settings, so they stay
+	//     off the command line of the Claude Code the SDK starts (Claude
+	//     Code still puts them on the command line of a Claude Code it
+	//     starts itself). Needs Claude Code 2.1.327 or newer: an older one
+	//     exits at startup with an unknown-option error (the *ProcessError
+	//     then names this option). Connect waits for Claude Code to confirm
+	//     the settings ("settings_applied" in the initialize response) and
+	//     fails with a *ConnectionError otherwise, before any prompt is
+	//     sent. A launch whose ExtraArgs include "sdk-url" keeps --settings.
+	//     Use "argv" for launches that end under "initialize": a cloud
+	//     session (no confirmation), "bg" or "worktree" with "tmux" in
+	//     ExtraArgs (the settings go unread), and a "settings" in ExtraArgs
+	//     that the SDK does not merge (Claude Code refuses --settings
+	//     beside settings on stdin).
+	//
+	// Either way, a limit needed before the session does anything (a
+	// permission mode, deny rules) belongs in Options, not in a request made
+	// after Connect: a session can begin work by itself (a resumed tool
+	// call, a due scheduled task) before Claude Code handles that request.
+	// And cap any settings env value taken from a user: Linux cannot start a
+	// program with an argument or environment variable over 128 KiB, so a
+	// command hook, Bash command or stdio MCP server that inherits one
+	// cannot start, nor, under "argv", can Claude Code; and a command hook
+	// that cannot start blocks nothing unless it sets OnFailure "block".
+	//
+	// The TypeScript SDK plans to make "initialize" its default. The Go SDK
+	// starts whichever Claude Code is installed, so it keeps "argv"; set
+	// "initialize" once the Claude Code you start is 2.1.327 or newer. Port
+	// of TypeScript SDK v0.3.346.
+	SettingsDelivery SettingsDelivery
 	// PermissionMode controls tool execution permissions. Used as the fallback
 	// for tools not matched by AllowedTools or DisallowedTools.
 	PermissionMode PermissionMode
@@ -1186,6 +1229,50 @@ const (
 	// initialize control request. Requires Claude Code 2.1.326 or newer.
 	McpServersDeliveryInitialize McpServersDelivery = "initialize"
 )
+
+// SettingsDelivery selects how inline settings reach Claude Code; see
+// Options.SettingsDelivery. Port of TypeScript SDK v0.3.346.
+type SettingsDelivery string
+
+const (
+	// SettingsDeliveryArgv sends the settings in one --settings flag (the
+	// default).
+	SettingsDeliveryArgv SettingsDelivery = "argv"
+	// SettingsDeliveryInitialize sends inline settings over stdin in the
+	// initialize control request. Requires Claude Code 2.1.327 or newer.
+	SettingsDeliveryInitialize SettingsDelivery = "initialize"
+)
+
+// settingsViaInit returns the settings object sent in the initialize request
+// under SettingsDelivery "initialize", or nil when the settings go on the
+// --settings flag: another delivery, ExtraArgs passing --sdk-url, no
+// settings, a settings file path the SDK does not merge, a value that is not
+// a JSON object, or settings that cannot be loaded (Connect reports that
+// error before spawning).
+func settingsViaInit(opts *Options) map[string]any {
+	if opts == nil || opts.SettingsDelivery != SettingsDeliveryInitialize || hasSdkURLExtraArg(opts.ExtraArgs) {
+		return nil
+	}
+	value, err := (&SubprocessTransport{options: opts, cwd: opts.Cwd}).settingsValue()
+	if err != nil {
+		return nil
+	}
+	return inlineSettingsObject(value)
+}
+
+// inlineSettingsObject parses value as an inline JSON object, or returns nil
+// when it is a file path or not a JSON object.
+func inlineSettingsObject(value string) map[string]any {
+	trimmed := strings.TrimSpace(value)
+	if !strings.HasPrefix(trimmed, "{") || !strings.HasSuffix(trimmed, "}") {
+		return nil
+	}
+	var obj map[string]any
+	if err := json.Unmarshal([]byte(trimmed), &obj); err != nil || obj == nil {
+		return nil
+	}
+	return obj
+}
 
 // splitMcpServersForDelivery splits opts.McpServers (when it is a map) into
 // the entries that go on the --mcp-config flag and the entries sent in the

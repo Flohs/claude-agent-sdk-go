@@ -125,6 +125,7 @@ func (c *Client) Connect(ctx context.Context, prompt ...string) error {
 		pluginDelivery:             configuredOpts.PluginDelivery,
 		plugins:                    configuredOpts.Plugins,
 		mcpServersViaInit:          mcpServersViaInit(&configuredOpts),
+		settingsViaInit:            settingsViaInit(&configuredOpts),
 		sessionStore:               configuredOpts.SessionStore,
 		projectsDir:                projectsDir,
 		loadTimeoutMs:              configuredOpts.LoadTimeoutMs,
