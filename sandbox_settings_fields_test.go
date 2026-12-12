@@ -75,3 +75,35 @@ func TestSandboxNetworkConfig_DeprecatedAllowMachLookupNotSent(t *testing.T) {
 		t.Errorf("unmarshal: got %+v", n)
 	}
 }
+
+func TestSandboxSettings_AllowNewRepositoriesAndManagedExcludedCommandsOnly(t *testing.T) {
+	yes, no := true, false
+	data, err := json.Marshal(SandboxSettings{
+		AllowNewRepositories:             &yes,
+		AllowManagedExcludedCommandsOnly: &no,
+		ExcludedCommands:                 []string{"docker *"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `{"excludedCommands":["docker *"],"allowManagedExcludedCommandsOnly":false,"allowNewRepositories":true}`
+	if string(data) != want {
+		t.Errorf("got %s, want %s", data, want)
+	}
+
+	empty, err := json.Marshal(SandboxSettings{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(empty) != "{}" {
+		t.Errorf("unset fields: got %s, want {}", empty)
+	}
+
+	merged, err := mergeSandboxSettings(map[string]any{"allowNewRepositories": false, "allowManagedExcludedCommandsOnly": true}, &SandboxSettings{AllowNewRepositories: &yes})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if merged["allowNewRepositories"] != true || merged["allowManagedExcludedCommandsOnly"] != true {
+		t.Errorf("merged = %v, want allowNewRepositories from the option and allowManagedExcludedCommandsOnly kept", merged)
+	}
+}
