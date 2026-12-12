@@ -551,9 +551,14 @@ func (c *Client) GetHooksListing(ctx context.Context) (*HooksListing, error) {
 // live-applies them — the same path /config uses. Unlike ApplyFlagSettings,
 // which only touches the session-scoped flag layer, this persists to disk.
 // source is "localSettings" (the project's local settings file, allowing
-// currently just "outputStyle") or "userSettings" (the user's global
+// currently just "outputStyle"), "userSettings" (the user's global
 // settings, allowing currently just "effortLevel", saved for the session's
-// current model the same way /effort saves it). The CLI enforces an
+// current model the same way /effort saves it) or "projectConfig" (the
+// project's entry in ~/.claude.json, allowing currently just
+// "hasClaudeMdExternalIncludesApproved" as "true" or "false": the person's
+// answer to whether instruction files from outside the project load;
+// TypeScript SDK v0.3.346). Each file feeds hook and permission-rule
+// loading, so each allowed key is a security decision. The CLI enforces an
 // explicit per-source key allowlist, string-only values (no deletion), and
 // refuses remote transports and sessions whose --setting-sources excludes
 // the target source — this method does not pre-validate any of that

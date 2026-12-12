@@ -3613,3 +3613,34 @@ func TestHandleCanUseTool_PopulatesNonBlocking(t *testing.T) {
 		})
 	}
 }
+
+func TestUpdateSettings_SendsProjectConfigSource(t *testing.T) {
+	mt := newAutoRespondTransport()
+	q := newQuery(queryConfig{transport: mt})
+	q.start()
+	defer func() { _ = q.close() }()
+
+	if err := q.updateSettings("projectConfig", map[string]any{"hasClaudeMdExternalIncludesApproved": "true"}); err != nil {
+		t.Fatalf("updateSettings failed: %v", err)
+	}
+
+	mt.mu.Lock()
+	written := append([]string(nil), mt.written...)
+	mt.mu.Unlock()
+	for _, w := range written {
+		var msg map[string]any
+		if err := json.Unmarshal([]byte(strings.TrimSpace(w)), &msg); err != nil {
+			continue
+		}
+		req, _ := msg["request"].(map[string]any)
+		if req["subtype"] != "update_settings" {
+			continue
+		}
+		settings, _ := req["settings"].(map[string]any)
+		if req["source"] != "projectConfig" || settings["hasClaudeMdExternalIncludesApproved"] != "true" {
+			t.Fatalf("request = %v, want source projectConfig with the approval", req)
+		}
+		return
+	}
+	t.Fatalf("no update_settings request written: %v", written)
+}
