@@ -5,6 +5,7 @@
 ### Added
 
 - `BaseHookInput.Model` and `BaseHookInput.ContextWindow` (`*HookContextWindow` with `ContextWindowSize`): hook inputs now carry the ID of the model in use, including any `[1m]` suffix (in a subagent, the subagent's model), and the size of its context window in tokens. Both are present on events such as PreToolUse, PostToolUse, PermissionRequest, Stop and SubagentStop; SessionStart carries `Model` when known but no `ContextWindow`. Port of TypeScript SDK v0.3.346 (found by diffing the npm `sdk.d.ts` for v0.3.341 → v0.3.346; v0.3.342 to v0.3.344 were not published); Python SDK v0.2.193 has no equivalent. ([#959](https://github.com/Flohs/claude-agent-sdk-go/issues/959))
+- `ToolPermissionContext.NonBlocking`: true when Claude does not wait for the `CanUseTool` answer, as for a call that auto mode blocked in a turn that has ended, so a host can leave its message box in place. Read from `non_blocking` on the `can_use_tool` request. Port of TypeScript SDK v0.3.346 (found by diffing the npm `sdk.d.ts` and `sdk.mjs` for v0.3.341 → v0.3.346); Python SDK v0.2.193 has no equivalent. ([#961](https://github.com/Flohs/claude-agent-sdk-go/issues/961))
 
 ## [4.17.0] - 2026-12-11
 

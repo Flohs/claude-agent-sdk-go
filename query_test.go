@@ -3577,3 +3577,39 @@ func TestParseUsageDataExperimental_NoRateLimits(t *testing.T) {
 		t.Errorf("expected nil windows, got %+v", got.RateLimits)
 	}
 }
+
+func TestHandleCanUseTool_PopulatesNonBlocking(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		val  any
+		want bool
+	}{
+		{"set", true, true},
+		{"absent", nil, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			mt := newMockTransport()
+			var gotCtx ToolPermissionContext
+			q := newQuery(queryConfig{
+				transport: mt,
+				canUseTool: func(ctx context.Context, toolName string, input map[string]any, permCtx ToolPermissionContext) (PermissionResult, error) {
+					gotCtx = permCtx
+					return PermissionResultDeny{Message: "no"}, nil
+				},
+			})
+			req := map[string]any{
+				"subtype":     "can_use_tool",
+				"tool_name":   "Bash",
+				"tool_use_id": "tu-nb",
+				"input":       map[string]any{},
+			}
+			if tc.val != nil {
+				req["non_blocking"] = tc.val
+			}
+			q.handleControlRequest(map[string]any{"request_id": "req-nb", "request": req})
+			if gotCtx.NonBlocking != tc.want {
+				t.Errorf("NonBlocking = %v, want %v", gotCtx.NonBlocking, tc.want)
+			}
+		})
+	}
+}
