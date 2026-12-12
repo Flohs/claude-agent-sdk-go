@@ -158,13 +158,27 @@ func materializeResumeSession(ctx context.Context, opts *Options) (*materialized
 	}, nil
 }
 
+// secureStorageConfigDirEnv names the config dir whose OS credential store
+// entry (the macOS Keychain service name) Claude Code uses, when it differs
+// from CLAUDE_CONFIG_DIR.
+const secureStorageConfigDirEnv = "CLAUDE_SECURESTORAGE_CONFIG_DIR"
+
 // applyMaterializedOptions returns a copy of opts repointed at a
 // materialized temp config dir.
 //
-// The copy has CLAUDE_CONFIG_DIR set in Env (without clobbering a
-// pre-existing caller value), Resume set to the materialized session ID,
-// and ContinueConversation cleared (already resolved to a concrete
-// session ID during materialization).
+// The copy has CLAUDE_CONFIG_DIR set in Env to the temp dir, which holds
+// the resumed transcript, Resume set to the materialized session ID, and
+// ContinueConversation cleared (already resolved to a concrete session ID
+// during materialization).
+//
+// Unless the caller set it, CLAUDE_SECURESTORAGE_CONFIG_DIR is set to the
+// caller's own config dir, so Claude Code still finds its login in the OS
+// credential store: the caller's Env["CLAUDE_CONFIG_DIR"] when set (either
+// variable in Env beats an inherited one, so an inherited value can't
+// select a different account's login), else nothing when the variable is
+// inherited, else the inherited CLAUDE_CONFIG_DIR, else "" (the default
+// entry, used when CLAUDE_CONFIG_DIR is unset). Port of Python SDK v0.2.192
+// and TypeScript SDK v0.3.346.
 //
 // The returned Options always contains a fresh Env map so callers that
 // shared their input map are not surprised by mutation.
@@ -172,12 +186,17 @@ func applyMaterializedOptions(opts *Options, mr *materializedResume) *Options {
 	out := *opts
 
 	// Fresh map so we never mutate the caller's.
-	newEnv := make(map[string]string, len(opts.Env)+1)
+	newEnv := make(map[string]string, len(opts.Env)+2)
 	for k, v := range opts.Env {
 		newEnv[k] = v
 	}
-	if _, already := newEnv["CLAUDE_CONFIG_DIR"]; !already {
-		newEnv["CLAUDE_CONFIG_DIR"] = mr.configDir
+	newEnv["CLAUDE_CONFIG_DIR"] = mr.configDir
+	if _, set := opts.Env[secureStorageConfigDirEnv]; !set {
+		if callerDir, ok := opts.Env["CLAUDE_CONFIG_DIR"]; ok {
+			newEnv[secureStorageConfigDirEnv] = callerDir
+		} else if _, inherited := os.LookupEnv(secureStorageConfigDirEnv); !inherited {
+			newEnv[secureStorageConfigDirEnv] = os.Getenv("CLAUDE_CONFIG_DIR")
+		}
 	}
 	out.Env = newEnv
 	out.Resume = mr.resumeSessionID
@@ -745,8 +764,9 @@ func resolveGlobalConfigPath(sourceConfigDir, callerConfigDir string, optEnv map
 // claudeAiOauth.refreshToken stripped. If credsJSON is nil/empty, the
 // function is a no-op.
 //
-// The resumed subprocess runs under a redirected CLAUDE_CONFIG_DIR; if it
-// refreshed, the single-use refresh token would be consumed server-side
+// This copy is for CLIs that predate CLAUDE_SECURESTORAGE_CONFIG_DIR (see
+// applyMaterializedOptions), which look for the login under the redirected
+// CLAUDE_CONFIG_DIR. If one refreshed, the single-use refresh token would be consumed server-side
 // and new tokens written where the parent never reads them back — leaving
 // the parent's stored credentials revoked. With no refreshToken, the
 // subprocess's refresh check short-circuits.
