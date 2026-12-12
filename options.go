@@ -709,14 +709,25 @@ type SandboxSettings struct {
 	// unless a deny rule, a command-specific ask rule or a safety check stops
 	// it. The CLI default is false, so sandboxed commands go through the same
 	// permission flow as any other command; set it to true to skip the
-	// prompt. Has no effect on native Windows. Documented per TypeScript SDK
+	// prompt. Approves nothing in auto mode (TypeScript SDK v0.3.346), and
+	// has no effect on native Windows. Documented per TypeScript SDK
 	// v0.3.324.
-	AutoAllowBashIfSandboxed  *bool                   `json:"autoAllowBashIfSandboxed,omitempty"`
-	ExcludedCommands          []string                `json:"excludedCommands,omitempty"`
-	AllowUnsandboxedCommands  *bool                   `json:"allowUnsandboxedCommands,omitempty"`
-	Network                   *SandboxNetworkConfig   `json:"network,omitempty"`
-	IgnoreViolations          SandboxIgnoreViolations `json:"ignoreViolations,omitempty"`
-	EnableWeakerNestedSandbox *bool                   `json:"enableWeakerNestedSandbox,omitempty"`
+	AutoAllowBashIfSandboxed *bool `json:"autoAllowBashIfSandboxed,omitempty"`
+	// ExcludedCommands lists command patterns (Bash permission-rule syntax)
+	// for commands to run outside the sandbox. Excluded commands still go
+	// through the permission flow. With AllowManagedExcludedCommandsOnly
+	// set in managed settings, only managed settings supply it.
+	ExcludedCommands []string `json:"excludedCommands,omitempty"`
+	// AllowManagedExcludedCommandsOnly, when true in managed settings, makes
+	// only the ExcludedCommands entries from managed settings count:
+	// entries from user, project, local and --settings sources are ignored,
+	// and /sandbox exclude is refused. It neither turns the sandbox on nor
+	// closes dangerouslyDisableSandbox. Port of TypeScript SDK v0.3.346.
+	AllowManagedExcludedCommandsOnly *bool                   `json:"allowManagedExcludedCommandsOnly,omitempty"`
+	AllowUnsandboxedCommands         *bool                   `json:"allowUnsandboxedCommands,omitempty"`
+	Network                          *SandboxNetworkConfig   `json:"network,omitempty"`
+	IgnoreViolations                 SandboxIgnoreViolations `json:"ignoreViolations,omitempty"`
+	EnableWeakerNestedSandbox        *bool                   `json:"enableWeakerNestedSandbox,omitempty"`
 	// AllowNestedUserNamespaces (Linux/WSL only) lets sandboxed commands create
 	// user namespaces of their own, which the sandbox refuses by default.
 	// Needed by tools that sandbox themselves that way (Chromium/Electron,
@@ -726,6 +737,17 @@ type SandboxSettings struct {
 	// honored from user, managed/policy or CLI settings; true from project
 	// settings is ignored. Port of TypeScript SDK v0.3.305 (doc wording per v0.3.308).
 	AllowNestedUserNamespaces *bool `json:"allowNestedUserNamespaces,omitempty"`
+	// AllowNewRepositories (macOS only) lets sandboxed commands clone or
+	// create a git repository in a new folder, in the working directory or
+	// one folder down; folders whose name begins with a dot are not
+	// covered. The sandbox otherwise stops them, because it keeps git hooks
+	// and git config there read-only; Linux and WSL do not need this.
+	// Reduces security: git hooks and config in deeper folders, and files
+	// such as .mcp.json and .vscode in folders with no repository, are
+	// protected less well. Default false. Only honored from user,
+	// managed/policy or CLI (--settings) settings. Port of TypeScript SDK
+	// v0.3.346.
+	AllowNewRepositories *bool `json:"allowNewRepositories,omitempty"`
 	// FailIfUnavailable controls behavior when sandboxing is requested but the
 	// platform's sandbox mechanism is unavailable (no bwrap on Linux, no
 	// Seatbelt on macOS, etc). When true (the CLI default when Enabled is
