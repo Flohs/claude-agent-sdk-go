@@ -138,6 +138,23 @@ type BaseHookInput struct {
 	// PostToolUse, Stop, SubagentStop, etc.) on models that support effort;
 	// nil otherwise. Port of Python SDK v0.2.166.
 	Effort *HookEffort `json:"effort,omitempty"`
+	// Model is the ID of the model in use, including any "[1m]" suffix; in
+	// a subagent, the subagent's model. Present on events such as
+	// PreToolUse, PostToolUse, PermissionRequest, Stop and SubagentStop, and
+	// on SessionStart when known; empty otherwise. Port of TypeScript SDK
+	// v0.3.346.
+	Model string `json:"model,omitempty"`
+	// ContextWindow is the context window of Model. Present on the same
+	// events as Model, except SessionStart; nil otherwise. Port of
+	// TypeScript SDK v0.3.346.
+	ContextWindow *HookContextWindow `json:"context_window,omitempty"`
+}
+
+// HookContextWindow is the context window of the model in use when a hook
+// fires ([BaseHookInput.ContextWindow]).
+type HookContextWindow struct {
+	// ContextWindowSize is the size of the model's context window, in tokens.
+	ContextWindowSize int `json:"context_window_size"`
 }
 
 // HookEffort is the reasoning effort in effect when a hook fires.

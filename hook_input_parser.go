@@ -343,7 +343,17 @@ func parseBaseHookInput(m map[string]any) BaseHookInput {
 		HookEventName:  stringField(m, "hook_event_name"),
 		PromptID:       stringField(m, "prompt_id"),
 		Effort:         parseHookEffort(m),
+		Model:          stringField(m, "model"),
+		ContextWindow:  parseHookContextWindow(m),
 	}
+}
+
+func parseHookContextWindow(m map[string]any) *HookContextWindow {
+	cw, ok := m["context_window"].(map[string]any)
+	if !ok {
+		return nil
+	}
+	return &HookContextWindow{ContextWindowSize: intField(cw, "context_window_size")}
 }
 
 func parseHookEffort(m map[string]any) *HookEffort {
