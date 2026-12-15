@@ -1063,6 +1063,36 @@ type Options struct {
 	// initializes do not change it. Older CLIs ignore it. Port of TypeScript
 	// SDK v0.3.339.
 	AskWhenAutoModeCannotCheck bool
+	// WaitForBackgroundAgents makes [Client.ReceiveResponse] wait for
+	// background sub-agents. By default it stops at the first main-session
+	// [ResultMessage]. A sub-agent Claude started in the background can still
+	// be running then; when it finishes, Claude runs a turn of its own to
+	// handle the result, and that turn's messages wait for the next read. If
+	// the app calls [Client.Close] while the sub-agent is still running, the
+	// sub-agent is stopped and its work is lost.
+	//
+	// When true, ReceiveResponse keeps delivering messages, including those
+	// later turns' ResultMessages, until Claude reports that it is idle. The
+	// wait ends early if another prompt is sent after the answer to this
+	// call's prompt has arrived. It has no time limit while a background
+	// sub-agent or workflow that the SDK saw start is still running.
+	// Anything else that keeps Claude busy between turns ends the wait once
+	// CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS passes with no new turn starting:
+	// milliseconds, read from Env and then the process environment, 10
+	// minutes by default, 0 for no limit. That clock stops while Claude waits
+	// for CanUseTool to answer a permission request. A response can then hold
+	// several ResultMessages, can end on another message, and can hold no
+	// ResultMessage at all if [Client.Interrupt] is called between turns.
+	//
+	// This does not wait for a background shell command (Bash with
+	// run_in_background): Claude Code does not count one as keeping it busy.
+	// It needs Claude Code 2.1.284 or later, and has no effect if
+	// CLAUDE_CODE_BG_TASKS_REPORT_RUNNING=0 or
+	// CLAUDE_CODE_SDK_READS_SESSION_STATE=0 is set; ReceiveResponse then
+	// stops at the first result as before. To match results to prompts,
+	// every prompt the Client sends gets a uuid ([UserInput.UUID] is kept
+	// when set). [Query] ignores this option. Port of Python SDK v0.2.194.
+	WaitForBackgroundAgents bool
 	// VerbatimPrompts, when true, marks every outgoing user message (a string
 	// prompt or a message from a streamed prompt, including AppendMessage)
 	// "client_composed" so Claude Code delivers the text exactly as given: no
