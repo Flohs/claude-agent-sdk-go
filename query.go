@@ -609,6 +609,13 @@ func (q *query) readMessages() {
 				q.handleCommandsChanged(msg)
 			case "session_state_changed":
 				q.trackSessionState(msg)
+				// Claude Code sent it only because the SDK asked
+				// (CLAUDE_CODE_SDK_READS_SESSION_STATE); the caller did not
+				// opt in, so it does not reach them. Port of Python SDK
+				// v0.2.193 and TypeScript SDK v0.3.347.
+				if hostOnly, _ := msg["sdk_host_only"].(bool); hostOnly {
+					continue
+				}
 			}
 		}
 

@@ -1003,6 +1003,22 @@ const clientAppEnv = "CLAUDE_AGENT_SDK_CLIENT_APP"
 // SDK v0.2.181.
 const derivedClientAppEnv = "CLAUDE_AGENT_SDK_DERIVED_CLIENT_APP"
 
+// sdkReadsSessionStateEnv asks Claude Code to send session_state_changed
+// frames, marked sdk_host_only, for the SDK's own use.
+const sdkReadsSessionStateEnv = "CLAUDE_CODE_SDK_READS_SESSION_STATE"
+
+// envHasKey reports whether env, a list of KEY=value entries, has an entry
+// for key, compared case-insensitively.
+func envHasKey(env []string, key string) bool {
+	for _, e := range env {
+		k, _, _ := strings.Cut(e, "=")
+		if strings.EqualFold(k, key) {
+			return true
+		}
+	}
+	return false
+}
+
 // buildEnv returns the CLI subprocess environment.
 func (t *SubprocessTransport) buildEnv() []string {
 	// Merge environment using layered ordering:
@@ -1021,6 +1037,14 @@ func (t *SubprocessTransport) buildEnv() []string {
 	// 3. User-provided env vars (override defaults and system env)
 	for k, v := range t.options.Env {
 		env = append(env, k+"="+v)
+	}
+	// Ask for the session_state_changed frames that waitForIdleState reads,
+	// unless the caller chose a value (any case). Claude Code marks them
+	// sdk_host_only and readMessages drops them;
+	// CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS stays the caller's own opt-in to
+	// seeing them. Port of Python SDK v0.2.193 and TypeScript SDK v0.3.347.
+	if !envHasKey(env, sdkReadsSessionStateEnv) {
+		env = append(env, sdkReadsSessionStateEnv+"=1")
 	}
 	// 4. SDK-controlled vars (never overridable)
 	env = append(env, "CLAUDE_AGENT_SDK_VERSION="+sdkVersion)
