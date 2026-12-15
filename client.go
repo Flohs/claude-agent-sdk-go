@@ -122,6 +122,7 @@ func (c *Client) Connect(ctx context.Context, prompt ...string) error {
 		systemPromptSnapshot:       snapshot,
 		forwardSubagentText:        configuredOpts.ForwardSubagentText,
 		askWhenAutoModeCannotCheck: configuredOpts.AskWhenAutoModeCannotCheck,
+		readUntilIdle:              configuredOpts.WaitForBackgroundAgents,
 		pluginDelivery:             configuredOpts.PluginDelivery,
 		plugins:                    configuredOpts.Plugins,
 		mcpServersViaInit:          mcpServersViaInit(&configuredOpts),
@@ -206,7 +207,8 @@ type UserInput struct {
 	// [Client.CancelAsyncMessage] takes it. Use a fresh uuid per message: one
 	// the session's transcript already holds (for example re-sent after a
 	// resume) is acknowledged as completed without running a turn. Omitted
-	// when empty.
+	// when empty, unless [Options.WaitForBackgroundAgents] is set: the
+	// message then gets a new uuid, so results can be matched to prompts.
 	UUID string
 	// Priority says when the CLI reads the message if a turn is running.
 	// Omitted when empty, which queues the message like [MessagePriorityLater].
@@ -257,8 +259,25 @@ func (c *Client) SendUserMessage(ctx context.Context, in UserInput) error {
 	}
 	message = stampUserMessage(message, c.options.VerbatimPrompts)
 
-	data, _ := json.Marshal(message)
-	return c.transport.Write(string(data) + "\n")
+	var promptID string
+	if c.q.idle != nil {
+		message, promptID = stampPrompt(message)
+	}
+	data, err := json.Marshal(message)
+	if err != nil {
+		return &SDKError{Message: fmt.Sprintf("encode user message: %v", err)}
+	}
+	if promptID == "" {
+		return c.transport.Write(string(data) + "\n")
+	}
+	// Recorded before the write, so a result that answers it cannot be read
+	// before it counts as unanswered.
+	c.q.idle.addPrompt(promptID)
+	if err := c.transport.Write(string(data) + "\n"); err != nil {
+		c.q.idle.removePrompt(promptID)
+		return err
+	}
+	return nil
 }
 
 // AppendMessage enqueues a user message without triggering an assistant
@@ -309,6 +328,7 @@ func (c *Client) ReceiveMessages(ctx context.Context) <-chan Message {
 	}
 
 	msgCh := c.q.receiveMessages()
+	idle := c.q.idle
 
 	go func() {
 		defer close(out)
@@ -317,6 +337,12 @@ func (c *Client) ReceiveMessages(ctx context.Context) <-chan Message {
 			case msg, ok := <-msgCh:
 				if !ok {
 					return
+				}
+				if idle != nil {
+					idle.consume(msg)
+					if isHostOnlyFrame(msg) {
+						continue
+					}
 				}
 				parsed, err := ParseMessage(msg)
 				if err != nil || parsed == nil {
@@ -336,7 +362,14 @@ func (c *Client) ReceiveMessages(ctx context.Context) <-chan Message {
 	return out
 }
 
-// ReceiveResponse returns a channel that yields messages until (and including) a ResultMessage.
+// ReceiveResponse returns a channel that yields messages until (and
+// including) the main-session ResultMessage. With
+// [Options.WaitForBackgroundAgents] set, it goes on past that result while
+// Claude Code reports it is still busy (for example, a background sub-agent
+// is running), delivering the turns Claude runs when such work finishes, and
+// their ResultMessages, until Claude reports that it is idle; see that option
+// for when the wait ends. Either way, [Client.Close] ends it early, perhaps
+// with no ResultMessage.
 func (c *Client) ReceiveResponse(ctx context.Context) <-chan Message {
 	out := make(chan Message, 100)
 
@@ -346,6 +379,13 @@ func (c *Client) ReceiveResponse(ctx context.Context) <-chan Message {
 	}
 
 	msgCh := c.q.receiveMessages()
+	if idle := c.q.idle; idle != nil {
+		go func() {
+			defer close(out)
+			c.receiveUntilIdle(ctx, idle, msgCh, out)
+		}()
+		return out
+	}
 
 	go func() {
 		defer close(out)
@@ -987,6 +1027,13 @@ func (c *Client) GetServerCapabilities() *ServerCapabilities {
 //
 // When Connect materialized a SessionStore-backed session into an ephemeral
 // CLAUDE_CONFIG_DIR, Close also removes that temp dir (Windows-safe retries).
+//
+// With the built-in transport, Claude Code is given 5 seconds to exit once
+// its input is closed. If it is still running after that (still writing a
+// reply, or waiting on background work), it is stopped and that work is
+// lost. To let background sub-agents finish first, set
+// [Options.WaitForBackgroundAgents] and read [Client.ReceiveResponse] to the
+// end before closing.
 //
 // Close blocks until the mirror batcher (if any) has finished draining.
 // In pathological cases — an unhealthy SessionStore adapter, e.g. a

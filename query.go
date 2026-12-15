@@ -54,6 +54,14 @@ type query struct {
 	// goroutine, so no locking is required. Port of Python SDK commit
 	// e6e07f1 (#1103, fixing #1088).
 	inFlightTasks map[string]struct{}
+	// inFlightTaskCount mirrors len(inFlightTasks) for readers on other
+	// goroutines (Client.ReceiveResponse with
+	// Options.WaitForBackgroundAgents).
+	inFlightTaskCount atomic.Int64
+
+	// idle tracks the consumed session state and the prompts not yet
+	// answered for Options.WaitForBackgroundAgents; nil when it is unset.
+	idle *idleTracker
 
 	// stateMu guards sawSessionState/lastSessionState, updated from the
 	// readMessages goroutine and read from waitForIdleState (called from
@@ -196,10 +204,12 @@ type queryConfig struct {
 	systemPromptSnapshot       bool
 	forwardSubagentText        bool
 	askWhenAutoModeCannotCheck bool
-	pluginDelivery             string
-	plugins                    []SdkPluginConfig
-	mcpServersViaInit          map[string]any
-	settingsViaInit            map[string]any
+	// readUntilIdle mirrors Options.WaitForBackgroundAgents (Client only).
+	readUntilIdle     bool
+	pluginDelivery    string
+	plugins           []SdkPluginConfig
+	mcpServersViaInit map[string]any
+	settingsViaInit   map[string]any
 	// sessionStore, when non-nil, enables transcript mirroring. projectsDir
 	// is the base directory the CLI emits transcript filePath values under
 	// (resolved by [getProjectsDir]). loadTimeoutMs caps the batcher's
@@ -265,6 +275,10 @@ func newQuery(cfg queryConfig) *query {
 		stderrCallback:             cfg.stderr,
 		ctx:                        ctx,
 		cancelFn:                   cancel,
+	}
+
+	if cfg.readUntilIdle {
+		q.idle = newIdleTracker()
 	}
 
 	if cfg.sessionStore != nil {
@@ -460,6 +474,13 @@ func (q *query) trackTaskLifecycle(msg map[string]any) {
 			}
 		}
 	}
+	q.inFlightTaskCount.Store(int64(len(q.inFlightTasks)))
+}
+
+// backgroundAgentsRunning reports whether a background agent or workflow
+// that readMessages saw start has not finished yet. Safe from any goroutine.
+func (q *query) backgroundAgentsRunning() bool {
+	return q.inFlightTaskCount.Load() > 0
 }
 
 // trackSessionState records the state from a session_state_changed system
@@ -617,7 +638,11 @@ func (q *query) readMessages() {
 				// (CLAUDE_CODE_SDK_READS_SESSION_STATE); the caller did not
 				// opt in, so it does not reach them. Port of Python SDK
 				// v0.2.193 and TypeScript SDK v0.3.347.
-				if hostOnly, _ := msg["sdk_host_only"].(bool); hostOnly {
+				// With Options.WaitForBackgroundAgents the frame stays on
+				// the stream for Client.ReceiveResponse, which reads the
+				// state as it consumes it; Client.ReceiveMessages still
+				// hides it.
+				if hostOnly, _ := msg["sdk_host_only"].(bool); hostOnly && q.idle == nil {
 					continue
 				}
 			}
@@ -1375,6 +1400,9 @@ func (q *query) receiveMessages() <-chan map[string]any {
 }
 
 func (q *query) interrupt(ctx context.Context, cancelQueued bool) (*InterruptReceipt, error) {
+	if q.idle != nil {
+		q.idle.setInterrupted()
+	}
 	// Run sendControlRequest in a goroutine so we can select on ctx.Done()
 	// for both deadline expiry and explicit cancellation. The underlying
 	// request still runs to completion (best-effort signal to the subprocess),
