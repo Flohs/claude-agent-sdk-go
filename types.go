@@ -3241,4 +3241,10 @@ type TaskOutput struct {
 	TotalBytes int `json:"total_bytes"`
 	// Truncated reports whether Output holds only the end of a longer output.
 	Truncated bool `json:"truncated"`
+	// TaskID is the task_id of the request this answers. Clients that share
+	// a session can send the same request_id, so if it differs from the
+	// taskID passed to Client.GetTaskOutput, the reply was meant for another
+	// client: ignore it. Empty from a Claude Code version that predates it.
+	// Port of TypeScript SDK v0.3.347.
+	TaskID string `json:"task_id,omitempty"`
 }

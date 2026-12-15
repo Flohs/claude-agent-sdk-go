@@ -842,8 +842,10 @@ func (c *Client) StopTask(ctx context.Context, taskID string) error {
 // a host can poll it while the task runs and read it once more after the task
 // ends. taskID is the task_id from a task_started message or a
 // background_tasks_changed update. The output is whatever the command
-// printed, escape sequences included; render it as plain text. Port of
-// TypeScript SDK v0.3.287 (get_task_output; no Python SDK equivalent).
+// printed, escape sequences included; render it as plain text. A non-empty
+// [TaskOutput.TaskID] that differs from taskID means the reply was meant for
+// another client sharing the session. Port of TypeScript SDK v0.3.287
+// (get_task_output; no Python SDK equivalent).
 func (c *Client) GetTaskOutput(ctx context.Context, taskID string) (*TaskOutput, error) {
 	if c.q == nil {
 		return nil, &ConnectionError{SDKError: SDKError{Message: "Not connected. Call Connect() first."}}

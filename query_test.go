@@ -3218,6 +3218,7 @@ func TestGetTaskOutput_SendsRequestAndParsesResponse(t *testing.T) {
 		"output":      "tail of output\n",
 		"total_bytes": float64(20000),
 		"truncated":   true,
+		"task_id":     "task-1",
 	})
 	q := newQuery(queryConfig{transport: mt})
 	q.start()
@@ -3227,7 +3228,7 @@ func TestGetTaskOutput_SendsRequestAndParsesResponse(t *testing.T) {
 	if err != nil {
 		t.Fatalf("getTaskOutput failed: %v", err)
 	}
-	if resp.Output != "tail of output\n" || resp.TotalBytes != 20000 || !resp.Truncated {
+	if resp.Output != "tail of output\n" || resp.TotalBytes != 20000 || !resp.Truncated || resp.TaskID != "task-1" {
 		t.Fatalf("response = %+v, unexpected", resp)
 	}
 
@@ -3256,6 +3257,32 @@ func TestGetTaskOutput_SendsRequestAndParsesResponse(t *testing.T) {
 	}
 	if found["task_id"] != "task-1" {
 		t.Fatalf("task_id = %v, want %q", found["task_id"], "task-1")
+	}
+}
+
+// TestTaskOutput_TaskIDOptional verifies that TaskOutput.TaskID is read from
+// the get_task_output response's task_id and stays empty when an older CLI
+// leaves it out. Port of TypeScript SDK v0.3.347.
+func TestTaskOutput_TaskIDOptional(t *testing.T) {
+	var withID, without TaskOutput
+	if err := json.Unmarshal([]byte(`{"output":"x","total_bytes":1,"truncated":false,"task_id":"t-9"}`), &withID); err != nil {
+		t.Fatal(err)
+	}
+	if withID.TaskID != "t-9" {
+		t.Errorf("TaskID = %q, want %q", withID.TaskID, "t-9")
+	}
+	if err := json.Unmarshal([]byte(`{"output":"x","total_bytes":1,"truncated":false}`), &without); err != nil {
+		t.Fatal(err)
+	}
+	if without.TaskID != "" {
+		t.Errorf("TaskID = %q, want empty", without.TaskID)
+	}
+	data, err := json.Marshal(without)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(data), "task_id") {
+		t.Errorf("marshalled %s, want no task_id when empty", data)
 	}
 }
 
