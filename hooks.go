@@ -1169,7 +1169,10 @@ type PostToolUseHookOutput struct {
 	AdditionalContext string
 	// ClassifierContext, when non-empty, is a short host-asserted note about the tool
 	// call's result that the auto-mode permission classifier reads alongside that
-	// result. Honored on synchronous hook responses only. Port of TypeScript SDK v0.3.236.
+	// result. Only the classifier inside Claude Code reads it; the API's
+	// server-side check does not receive it, so pass on what a person typed
+	// as a user message instead. Honored on synchronous hook responses only.
+	// Port of TypeScript SDK v0.3.236 and v0.3.347.
 	ClassifierContext string
 }
 
