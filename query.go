@@ -90,6 +90,10 @@ type query struct {
 
 	// Message channel
 	messageCh chan map[string]any
+	// receiveCh is the stream receiveMessages hands every caller, fed by a
+	// single forwarder goroutine started on the first call.
+	receiveOnce sync.Once
+	receiveCh   <-chan map[string]any
 
 	// State
 	initTimeout          float64
@@ -1344,23 +1348,30 @@ func (q *query) dispatchPendingPermissionRequests(resp, responseData map[string]
 	}
 }
 
+// receiveMessages returns the query's message stream, which ends at the
+// "end" frame. Every call returns the same channel: one forwarder goroutine
+// serves them all, so a reader that stops (Client.ReceiveResponse stops at
+// the result) leaves nothing behind that takes messages meant for the next.
 func (q *query) receiveMessages() <-chan map[string]any {
-	out := make(chan map[string]any, 100)
-	go func() {
-		defer close(out)
-		for msg := range q.messageCh {
-			msgType, _ := msg["type"].(string)
-			if msgType == "end" {
-				break
+	q.receiveOnce.Do(func() {
+		out := make(chan map[string]any, 100)
+		q.receiveCh = out
+		go func() {
+			defer close(out)
+			for msg := range q.messageCh {
+				msgType, _ := msg["type"].(string)
+				if msgType == "end" {
+					break
+				}
+				select {
+				case out <- msg:
+				case <-q.ctx.Done():
+					return
+				}
 			}
-			select {
-			case out <- msg:
-			case <-q.ctx.Done():
-				return
-			}
-		}
-	}()
-	return out
+		}()
+	})
+	return q.receiveCh
 }
 
 func (q *query) interrupt(ctx context.Context, cancelQueued bool) (*InterruptReceipt, error) {

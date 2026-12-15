@@ -9,6 +9,7 @@
 
 ### Fixed
 
+- `Client.ReceiveResponse` and `Client.ReceiveMessages` no longer lose messages meant for a later call. Each call started its own goroutine that took messages off the session's stream until it ended, and `ReceiveResponse` stops reading at the result, so its goroutine went on taking messages into a channel nobody read, among them the next response's messages and result. Every call now reads one shared stream. ([#982](https://github.com/Flohs/claude-agent-sdk-go/issues/982))
 - The SDK now starts Claude Code with `CLAUDE_CODE_SDK_READS_SESSION_STATE=1`, unless the inherited environment or `Options.Env` sets it (in any case), as both upstream SDKs do. Claude Code then sends `session_state_changed` frames marked `sdk_host_only` for the SDK's own use; the SDK reads the state from them and does not deliver them, so `SessionStateChangedMessage` still reaches callers only with `CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS` set. Without the variable, Claude Code sent no session state, so a one-shot `Query` with hooks, a `CanUseTool` callback or SDK MCP servers closed stdin at the result without waiting for Claude Code to report `idle`; that wait stays bounded by `CLAUDE_CODE_STREAM_CLOSE_TIMEOUT`. Port of Python SDK v0.2.193 and TypeScript SDK v0.3.347 (found while porting Python SDK v0.2.194). ([#980](https://github.com/Flohs/claude-agent-sdk-go/issues/980))
 
 ## [4.18.0] - 2026-12-12
