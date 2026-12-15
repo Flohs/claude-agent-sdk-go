@@ -1354,9 +1354,12 @@ const (
 // (as of TypeScript SDK v0.3.280) requires_action while the session is
 // blocked on a permission prompt or an MCP elicitation waiting on the user.
 //
-// This event is opt-in: the CLI only emits it when the SDK host launches the
-// CLI subprocess with CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS=1 in its
-// environment, e.g. via [Options.Env].
+// This event is opt-in: the CLI only delivers it when the SDK host launches
+// the CLI subprocess with CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS=1 in its
+// environment, e.g. via [Options.Env]. The SDK itself starts the CLI with
+// CLAUDE_CODE_SDK_READS_SESSION_STATE=1 (unless the environment already sets
+// it) to read the state for its own use; frames sent only for that are
+// marked sdk_host_only and never reach the caller.
 // Port of TypeScript SDK v0.3.280.
 type SessionStateChangedMessage struct {
 	SystemMessage
