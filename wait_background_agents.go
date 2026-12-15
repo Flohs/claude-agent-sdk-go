@@ -355,10 +355,12 @@ func (t *idleTracker) receiveFrame(ctx context.Context, msgCh <-chan map[string]
 		}
 	}()
 	for {
+		// Taken before the stop check, so a prompt recorded after the
+		// check still wakes the wait below.
+		signal := t.promptSignal()
 		if stop != nil && stop() {
 			return nil, false
 		}
-		signal := t.promptSignal()
 		select {
 		case msg, ok := <-msgCh:
 			return t.took(msg, ok)
