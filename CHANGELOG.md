@@ -5,6 +5,7 @@
 ### Added
 
 - `TaskOutput.TaskID`: `Client.GetTaskOutput` now reports the `task_id` of the request the reply answers. Clients that share a session can send the same request ID, so a non-empty `TaskID` that differs from the one passed in means the reply was meant for another client. Empty from Claude Code versions that predate it. Port of TypeScript SDK v0.3.347 (found by diffing the npm `sdk.d.ts` for v0.3.346 → v0.3.347); Python SDK v0.2.194 has no equivalent. ([#976](https://github.com/Flohs/claude-agent-sdk-go/issues/976))
+- `RewindFilesResult.SkippedForFailedBackup`: the number of files a rewind leaves as they are because a backup failed (a file whose backup failed at the checkpoint, every file created since such a failure, and each file edited since that could not be backed up at all). A real rewind also counts them in `SkippedLinks`; a dry run reports the count too and leaves these files out of `FilesChanged`. `SkippedLinks` now also documents files on another computer after a resume. Port of TypeScript SDK v0.3.347 (found by diffing the npm `sdk.d.ts` for v0.3.346 → v0.3.347); Python SDK v0.2.194 has no equivalent. ([#978](https://github.com/Flohs/claude-agent-sdk-go/issues/978))
 
 ## [4.18.0] - 2026-12-12
 

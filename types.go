@@ -3091,12 +3091,14 @@ type RewindFilesResult struct {
 	Insertions int `json:"insertions,omitempty"`
 	// Deletions is the number of lines deleted across all changed files.
 	Deletions int `json:"deletions,omitempty"`
-	// SkippedLinks counts tracked files that were NOT restored or deleted
-	// because a symlink, hard link, or other non-regular file was detected at
-	// the tracked path, its parent directory no longer resolves to where it
-	// pointed when the checkpoint was taken, it is behind a link in a folder
-	// that sandboxed commands can write (TypeScript SDK v0.3.326), or its
-	// backup could not be safely read. Only populated by a real (non-dry-run) rewind — on a dry
+	// SkippedLinks counts files that were NOT restored or deleted because a
+	// symlink, hard link, or other non-regular file was detected at the
+	// tracked path, its parent directory no longer resolves to where it
+	// pointed when the checkpoint was taken, it is on another computer and
+	// the session was resumed, it is behind a link in a folder that sandboxed
+	// commands can write (TypeScript SDK v0.3.326), its backup could not be
+	// safely read, or a backup failed (see SkippedForFailedBackup; TypeScript
+	// SDK v0.3.347). Only populated by a real (non-dry-run) rewind — on a dry
 	// run response the field is never set and the preview counts do not
 	// reflect link-safety refusals. Absent or 0 on a real rewind means no
 	// link-safety refusals occurred; other per-file failures (for example a
@@ -3104,6 +3106,15 @@ type RewindFilesResult struct {
 	// counted here; when a file fails to restore and none changes, the
 	// rewind itself fails (CanRewind false; TypeScript SDK v0.3.331).
 	SkippedLinks int `json:"skippedLinks,omitempty"`
+	// SkippedForFailedBackup counts files the rewind leaves as they are
+	// because a backup failed: each file whose backup failed at the
+	// checkpoint, every file created since such a failure (it may hold text
+	// moved out of one), and each file edited since that could not be backed
+	// up at all. A real rewind also counts them in SkippedLinks. A dry run
+	// reports the count too, and leaves these files out of FilesChanged.
+	// Zero when there are none, or from a Claude Code version that predates
+	// it. Port of TypeScript SDK v0.3.347.
+	SkippedForFailedBackup int `json:"skippedForFailedBackup,omitempty"`
 }
 
 // ServerCapabilities describes model-level capabilities reported by the CLI

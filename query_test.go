@@ -3260,6 +3260,27 @@ func TestGetTaskOutput_SendsRequestAndParsesResponse(t *testing.T) {
 	}
 }
 
+// TestRewindFilesResult_SkippedForFailedBackup verifies that
+// RewindFilesResult decodes skippedForFailedBackup alongside skippedLinks, and
+// that it stays zero when the CLI leaves it out. Port of TypeScript SDK
+// v0.3.347.
+func TestRewindFilesResult_SkippedForFailedBackup(t *testing.T) {
+	var r RewindFilesResult
+	if err := json.Unmarshal([]byte(`{"canRewind":true,"filesChanged":["a.go"],"skippedLinks":3,"skippedForFailedBackup":2}`), &r); err != nil {
+		t.Fatal(err)
+	}
+	if r.SkippedLinks != 3 || r.SkippedForFailedBackup != 2 {
+		t.Errorf("got SkippedLinks=%d SkippedForFailedBackup=%d, want 3 and 2", r.SkippedLinks, r.SkippedForFailedBackup)
+	}
+	var old RewindFilesResult
+	if err := json.Unmarshal([]byte(`{"canRewind":true}`), &old); err != nil {
+		t.Fatal(err)
+	}
+	if old.SkippedForFailedBackup != 0 {
+		t.Errorf("SkippedForFailedBackup = %d, want 0", old.SkippedForFailedBackup)
+	}
+}
+
 // TestTaskOutput_TaskIDOptional verifies that TaskOutput.TaskID is read from
 // the get_task_output response's task_id and stays empty when an older CLI
 // leaves it out. Port of TypeScript SDK v0.3.347.
