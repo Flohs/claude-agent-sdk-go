@@ -50,7 +50,9 @@ func TestReceiveResponse_SecondCallGetsLaterMessages(t *testing.T) {
 func TestReceiveMessages_SameChannel(t *testing.T) {
 	mt := newMockTransport()
 	q := newQuery(queryConfig{transport: mt})
-	if q.receiveMessages() != q.receiveMessages() {
+	first := q.receiveMessages()
+	second := q.receiveMessages()
+	if first != second {
 		t.Fatal("receiveMessages returned different channels")
 	}
 }
