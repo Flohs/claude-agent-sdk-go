@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [4.19.0] - 2026-12-15
+
 ### Added
 
 - `TaskOutput.TaskID`: `Client.GetTaskOutput` now reports the `task_id` of the request the reply answers. Clients that share a session can send the same request ID, so a non-empty `TaskID` that differs from the one passed in means the reply was meant for another client. Empty from Claude Code versions that predate it. Port of TypeScript SDK v0.3.347 (found by diffing the npm `sdk.d.ts` for v0.3.346 → v0.3.347); Python SDK v0.2.194 has no equivalent. ([#976](https://github.com/Flohs/claude-agent-sdk-go/issues/976))
