@@ -1126,7 +1126,15 @@ type Options struct {
 	// suffix, surrounding whitespace, or invalid UTF-8, is rejected with an
 	// error at connect time.
 	Skills any // []string | "all" | nil
-	// SettingSources specifies which setting sources to load.
+	// SettingSources specifies which setting sources to load. Nil leaves
+	// the choice to Claude Code, which loads every source; an empty,
+	// non-nil slice loads none of them.
+	//
+	// Warning: "project" and "local" load by default, and let files in or
+	// above Cwd run commands, such as hooks, without asking. In a folder
+	// you don't trust, pass []SettingSource{} so that neither loads. This
+	// isn't a sandbox: Claude can still run tools there. (TypeScript SDK
+	// v0.3.348.)
 	SettingSources []SettingSource
 	// Sandbox configures bash command isolation.
 	//
