@@ -4216,3 +4216,34 @@ func TestParseMessage_ApiRetry_NoMaxRetries(t *testing.T) {
 		t.Errorf("MaxRetries = %d, MaxAttempts = %d, want 0 and 0", m.MaxRetries, m.MaxAttempts)
 	}
 }
+
+func TestParseMessage_ApiRetry_NoResponse(t *testing.T) {
+	msg, err := ParseMessage(map[string]any{
+		"type":           "system",
+		"subtype":        "api_retry",
+		"attempt":        float64(1),
+		"max_retries":    float64(1),
+		"retry_delay_ms": float64(0),
+		"error_status":   nil,
+		"error":          "unknown",
+		"no_response":    map[string]any{"waited_ms": float64(60000), "retry_wait_ms": float64(120000)},
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	m := msg.(*ApiRetryMessage)
+	if m.NoResponse == nil {
+		t.Fatal("NoResponse = nil, want set")
+	}
+	if m.NoResponse.WaitedMs != 60000 || m.NoResponse.RetryWaitMs != 120000 {
+		t.Errorf("NoResponse = %+v, want {60000 120000}", *m.NoResponse)
+	}
+
+	msg, err = ParseMessage(map[string]any{"type": "system", "subtype": "api_retry", "attempt": float64(1)})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if nr := msg.(*ApiRetryMessage).NoResponse; nr != nil {
+		t.Errorf("NoResponse = %+v, want nil", *nr)
+	}
+}

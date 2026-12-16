@@ -1565,6 +1565,23 @@ type ApiRetryMessage struct {
 	// responses and "overloaded" for 529 responses. Empty when not provided by
 	// the CLI. Port of TypeScript SDK v0.3.150.
 	Error ApiRetryError `json:"error,omitempty"`
+	// NoResponse is set only when the API sent no response headers within
+	// the first-byte window (CLAUDE_STREAM_FIRST_BYTE_TIMEOUT_MS). For this
+	// cause MaxRetries is its own cap (normally one retry), not the
+	// session's retry budget. Nil otherwise and from Claude Code versions
+	// that predate it. Port of TypeScript SDK v0.3.261.
+	NoResponse *ApiRetryNoResponse `json:"no_response,omitempty"`
+}
+
+// ApiRetryNoResponse describes an [ApiRetryMessage] retry after the API
+// sent no response headers in time. Port of TypeScript SDK v0.3.261.
+type ApiRetryNoResponse struct {
+	// WaitedMs is how long the failed attempt waited for headers, in
+	// milliseconds.
+	WaitedMs int `json:"waited_ms"`
+	// RetryWaitMs is how long the retry will wait for headers, in
+	// milliseconds.
+	RetryWaitMs int `json:"retry_wait_ms"`
 }
 
 // MemoryRecallMessage is emitted when Claude loads memory files during a session.
