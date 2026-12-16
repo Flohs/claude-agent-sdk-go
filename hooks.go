@@ -239,12 +239,45 @@ func (*PermissionRequestHookInput) hookInputMarker() {}
 type UserPromptSubmitHookInput struct {
 	BaseHookInput
 	Prompt string `json:"prompt"`
+	// Source is who authored or injected the prompt. Empty when Claude Code
+	// does not send it: payloads may omit it while the field rolls out.
+	// Port of TypeScript SDK v0.3.210.
+	Source UserPromptSource `json:"source,omitempty"`
+	// SessionTitle is the session's title. Empty when there is none.
+	// Port of TypeScript SDK v0.3.142.
+	SessionTitle string `json:"session_title,omitempty"`
 	// Attachments lists the images and documents sent with the prompt. Nil
 	// when there are none and from Claude Code versions that predate it.
 	// Files that the prompt names by path are not listed. Port of
 	// TypeScript SDK v0.3.348.
 	Attachments []UserPromptAttachment `json:"attachments,omitempty"`
 }
+
+// UserPromptSource identifies who authored or injected a prompt, as reported
+// in [UserPromptSubmitHookInput.Source]. New values may appear. Port of
+// TypeScript SDK v0.3.210.
+type UserPromptSource string
+
+const (
+	// UserPromptSourceUser is a prompt submitted from the interactive
+	// composer.
+	UserPromptSourceUser UserPromptSource = "user"
+	// UserPromptSourceSDK is a prompt from a non-interactive entrypoint
+	// (-p or the Agent SDK).
+	UserPromptSourceSDK UserPromptSource = "sdk"
+	// UserPromptSourceSystem is another machine-injected turn (peer or
+	// channel messages, task notifications, auto-continuation).
+	UserPromptSourceSystem UserPromptSource = "system"
+	// UserPromptSourceLoopWakeup is a dynamic /loop wakeup.
+	UserPromptSourceLoopWakeup UserPromptSource = "loop_wakeup"
+	// UserPromptSourceScheduleWakeup is a scheduled-task fire (CronCreate or
+	// a cloud scheduled task).
+	UserPromptSourceScheduleWakeup UserPromptSource = "schedule_wakeup"
+	// UserPromptSourcePollEvent is the poll-event channel's enqueue-time
+	// pass: the hook fires when the host submits an event, before its
+	// delivery ack exists, and a blocking verdict rejects the event.
+	UserPromptSourcePollEvent UserPromptSource = "poll_event"
+)
 
 // UserPromptAttachmentType is the kind of a [UserPromptAttachment].
 // Port of TypeScript SDK v0.3.348.
@@ -546,6 +579,9 @@ type SessionStartHookInput struct {
 	// Source is [SessionStartSourceResume] or [SessionStartSourceFork].
 	// Port of TypeScript SDK v0.3.251.
 	EstimatedCacheWriteUSD *float64 `json:"estimated_cache_write_usd,omitempty"`
+	// SessionTitle is the session's title. Empty when there is none.
+	// Port of TypeScript SDK v0.3.152.
+	SessionTitle string `json:"session_title,omitempty"`
 }
 
 func (*SessionStartHookInput) hookInputMarker() {}

@@ -59,6 +59,8 @@ func ParseHookInput(input HookInput) (TypedHookInput, error) {
 		return &UserPromptSubmitHookInput{
 			BaseHookInput: base,
 			Prompt:        stringField(input, "prompt"),
+			Source:        UserPromptSource(stringField(input, "source")),
+			SessionTitle:  stringField(input, "session_title"),
 			Attachments:   parseUserPromptAttachments(input, "attachments"),
 		}, nil
 
@@ -153,6 +155,7 @@ func ParseHookInput(input HookInput) (TypedHookInput, error) {
 			ContextTokens:            optionalIntField(input, "context_tokens"),
 			PromptCacheLikelyExpired: optionalBoolField(input, "prompt_cache_likely_expired"),
 			EstimatedCacheWriteUSD:   optionalFloat64Field(input, "estimated_cache_write_usd"),
+			SessionTitle:             stringField(input, "session_title"),
 		}, nil
 
 	case HookEventSessionEnd:
