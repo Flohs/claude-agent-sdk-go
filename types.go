@@ -2345,13 +2345,13 @@ func (RateLimitEvent) messageMarker() {}
 type ConversationResetMessage struct {
 	// NewConversationID is an opaque identifier for the fresh conversation,
 	// for UIs to key an empty transcript on (and discard any cached session
-	// title). This is NOT the SessionID of subsequent messages — read that
-	// from the next message.
+	// title). This is NOT the new session ID: read that from the next
+	// [ResultMessage] (Python SDK v0.2.195).
 	NewConversationID string `json:"new_conversation_id"`
 	// UUID is the unique ID of this message.
 	UUID string `json:"uuid"`
-	// SessionID is the ID of the session that was reset (the outgoing
-	// session; messages after the reset carry a new session ID).
+	// SessionID is the ID of the session that was reset. Messages that
+	// arrive right after this one can still carry it (Python SDK v0.2.195).
 	SessionID string `json:"session_id"`
 	// Trigger is what discarded the conversation. Informational: a caller
 	// should reset on every ConversationResetMessage regardless of this
