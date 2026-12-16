@@ -418,6 +418,12 @@ func parseSystemMessage(data map[string]any) (Message, error) {
 				RetryWaitMs: intField(nr, "retry_wait_ms"),
 			}
 		}
+		if ul, ok := data["usage_limit"].(map[string]any); ok {
+			msg.UsageLimit = &ApiRetryUsageLimit{
+				RateLimitType: stringField(ul, "rate_limit_type"),
+				ResetsAt:      int64FromAny(ul["resets_at"]),
+			}
+		}
 		return msg, nil
 
 	case "memory_recall":

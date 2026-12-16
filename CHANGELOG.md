@@ -5,6 +5,7 @@
 ### Added
 
 - `ApiRetryMessage.NoResponse` (`*ApiRetryNoResponse` with `WaitedMs` and `RetryWaitMs`): set only when the API sent no response headers within the first-byte window (`CLAUDE_STREAM_FIRST_BYTE_TIMEOUT_MS`). `WaitedMs` is how long the failed attempt waited for headers, and `RetryWaitMs` is how long the retry will wait for them. For this cause `MaxRetries` is its own cap (normally one retry), not the session's retry budget. Port of TypeScript SDK v0.3.261 (missed earlier; found by diffing the npm `sdk.d.ts` for v0.3.347 → v0.3.348); Python SDK v0.2.195 has no equivalent. ([#992](https://github.com/Flohs/claude-agent-sdk-go/issues/992))
+- `ApiRetryMessage.UsageLimit` (`*ApiRetryUsageLimit` with `RateLimitType` and `ResetsAt`): set only while the retry waits for the account's usage limit to reset. `RateLimitType` is which limit, with the values of `RateLimitInfo.RateLimitType` (new values may appear), and is empty when the API didn't name one. `ResetsAt` is when the limit resets, in unix seconds. One wait lasts at most six hours, so a retry can come before `ResetsAt` and be refused again. Port of TypeScript SDK v0.3.348 (found by diffing the npm `sdk.d.ts` for v0.3.347 → v0.3.348); Python SDK v0.2.195 has no equivalent. ([#994](https://github.com/Flohs/claude-agent-sdk-go/issues/994))
 
 ### Fixed
 

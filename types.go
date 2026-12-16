@@ -1571,6 +1571,22 @@ type ApiRetryMessage struct {
 	// session's retry budget. Nil otherwise and from Claude Code versions
 	// that predate it. Port of TypeScript SDK v0.3.261.
 	NoResponse *ApiRetryNoResponse `json:"no_response,omitempty"`
+	// UsageLimit is set only while the retry waits for the account's usage
+	// limit to reset. Nil otherwise and from Claude Code versions that
+	// predate it. Port of TypeScript SDK v0.3.348.
+	UsageLimit *ApiRetryUsageLimit `json:"usage_limit,omitempty"`
+}
+
+// ApiRetryUsageLimit describes the usage limit an [ApiRetryMessage] retry
+// waits for. One wait lasts at most six hours, so a retry can come before
+// ResetsAt and be refused again. Port of TypeScript SDK v0.3.348.
+type ApiRetryUsageLimit struct {
+	// RateLimitType is which limit, with the values of
+	// [RateLimitInfo.RateLimitType] (new values may appear). Empty when the
+	// API did not name one.
+	RateLimitType RateLimitType `json:"rate_limit_type,omitempty"`
+	// ResetsAt is when the limit resets, in unix seconds.
+	ResetsAt int64 `json:"resets_at"`
 }
 
 // ApiRetryNoResponse describes an [ApiRetryMessage] retry after the API
