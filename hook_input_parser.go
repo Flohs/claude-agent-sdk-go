@@ -59,6 +59,7 @@ func ParseHookInput(input HookInput) (TypedHookInput, error) {
 		return &UserPromptSubmitHookInput{
 			BaseHookInput: base,
 			Prompt:        stringField(input, "prompt"),
+			Attachments:   parseUserPromptAttachments(input, "attachments"),
 		}, nil
 
 	case HookEventStop:
@@ -418,6 +419,28 @@ func mapSliceField(m map[string]any, key string) []map[string]any {
 		if entry, ok := item.(map[string]any); ok {
 			result = append(result, entry)
 		}
+	}
+	return result
+}
+
+// parseUserPromptAttachments reads the attachments list of a
+// UserPromptSubmit hook input, skipping entries that are not objects.
+func parseUserPromptAttachments(m map[string]any, key string) []UserPromptAttachment {
+	raw, _ := m[key].([]any)
+	if raw == nil {
+		return nil
+	}
+	result := make([]UserPromptAttachment, 0, len(raw))
+	for _, item := range raw {
+		entry, ok := item.(map[string]any)
+		if !ok {
+			continue
+		}
+		result = append(result, UserPromptAttachment{
+			Type:      UserPromptAttachmentType(stringField(entry, "type")),
+			MediaType: stringField(entry, "media_type"),
+			FilePath:  stringField(entry, "file_path"),
+		})
 	}
 	return result
 }

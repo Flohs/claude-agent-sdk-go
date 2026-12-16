@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"reflect"
 	"testing"
 )
 
@@ -311,6 +312,40 @@ func TestParseHookInput_UserPromptSubmit(t *testing.T) {
 	assertBase(t, typed.BaseHookInput, "UserPromptSubmit")
 	if typed.Prompt != "explain this code" {
 		t.Errorf("Prompt = %q, want %q", typed.Prompt, "explain this code")
+	}
+}
+
+func TestParseHookInput_UserPromptSubmit_Attachments(t *testing.T) {
+	input := merge(base("UserPromptSubmit"), HookInput{
+		"prompt": "what is in these?",
+		"attachments": []any{
+			map[string]any{"type": "image", "media_type": "image/png", "file_path": "/tmp/img-1.png"},
+			map[string]any{"type": "document", "media_type": "application/pdf"},
+			"not an object",
+			map[string]any{"type": "image"},
+		},
+	})
+
+	result, err := ParseHookInput(input)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	typed := result.(*UserPromptSubmitHookInput)
+	want := []UserPromptAttachment{
+		{Type: UserPromptAttachmentImage, MediaType: "image/png", FilePath: "/tmp/img-1.png"},
+		{Type: UserPromptAttachmentDocument, MediaType: "application/pdf"},
+		{Type: UserPromptAttachmentImage},
+	}
+	if !reflect.DeepEqual(typed.Attachments, want) {
+		t.Errorf("Attachments = %+v, want %+v", typed.Attachments, want)
+	}
+
+	result, err = ParseHookInput(merge(base("UserPromptSubmit"), HookInput{"prompt": "hi"}))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if a := result.(*UserPromptSubmitHookInput).Attachments; a != nil {
+		t.Errorf("Attachments = %+v, want nil", a)
 	}
 }
 

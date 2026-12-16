@@ -239,6 +239,36 @@ func (*PermissionRequestHookInput) hookInputMarker() {}
 type UserPromptSubmitHookInput struct {
 	BaseHookInput
 	Prompt string `json:"prompt"`
+	// Attachments lists the images and documents sent with the prompt. Nil
+	// when there are none and from Claude Code versions that predate it.
+	// Files that the prompt names by path are not listed. Port of
+	// TypeScript SDK v0.3.348.
+	Attachments []UserPromptAttachment `json:"attachments,omitempty"`
+}
+
+// UserPromptAttachmentType is the kind of a [UserPromptAttachment].
+// Port of TypeScript SDK v0.3.348.
+type UserPromptAttachmentType string
+
+const (
+	// UserPromptAttachmentImage is an image sent with the prompt.
+	UserPromptAttachmentImage UserPromptAttachmentType = "image"
+	// UserPromptAttachmentDocument is a document sent with the prompt.
+	UserPromptAttachmentDocument UserPromptAttachmentType = "document"
+)
+
+// UserPromptAttachment is an image or document sent with a prompt, as
+// listed in [UserPromptSubmitHookInput.Attachments]. Port of TypeScript SDK
+// v0.3.348.
+type UserPromptAttachment struct {
+	// Type is "image" or "document".
+	Type UserPromptAttachmentType `json:"type"`
+	// MediaType is the attachment's media type (for example "image/png").
+	// Empty when Claude Code does not report one.
+	MediaType string `json:"media_type,omitempty"`
+	// FilePath is the path of a saved copy of the image. Empty for
+	// documents, and for an image that Claude Code could not save.
+	FilePath string `json:"file_path,omitempty"`
 }
 
 func (*UserPromptSubmitHookInput) hookInputMarker() {}
