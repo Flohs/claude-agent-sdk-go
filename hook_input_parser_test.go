@@ -2031,3 +2031,44 @@ func TestParseHookInput_ModelAndContextWindow(t *testing.T) {
 		}
 	}
 }
+
+func TestParseHookInput_UserPromptSubmit_SourceAndTitle(t *testing.T) {
+	result, err := ParseHookInput(merge(base("UserPromptSubmit"), HookInput{
+		"prompt":        "check the deploy",
+		"source":        "schedule_wakeup",
+		"session_title": "Deploy watch",
+	}))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	typed := result.(*UserPromptSubmitHookInput)
+	if typed.Source != UserPromptSourceScheduleWakeup {
+		t.Errorf("Source = %q, want %q", typed.Source, UserPromptSourceScheduleWakeup)
+	}
+	if typed.SessionTitle != "Deploy watch" {
+		t.Errorf("SessionTitle = %q, want %q", typed.SessionTitle, "Deploy watch")
+	}
+
+	result, err = ParseHookInput(merge(base("UserPromptSubmit"), HookInput{"prompt": "hi"}))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	typed = result.(*UserPromptSubmitHookInput)
+	if typed.Source != "" || typed.SessionTitle != "" {
+		t.Errorf("Source = %q, SessionTitle = %q, want both empty", typed.Source, typed.SessionTitle)
+	}
+}
+
+func TestParseHookInput_SessionStart_SessionTitle(t *testing.T) {
+	result, err := ParseHookInput(merge(base("SessionStart"), HookInput{
+		"source":        "resume",
+		"session_title": "Refactor parser",
+	}))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	typed := result.(*SessionStartHookInput)
+	if typed.SessionTitle != "Refactor parser" {
+		t.Errorf("SessionTitle = %q, want %q", typed.SessionTitle, "Refactor parser")
+	}
+}
