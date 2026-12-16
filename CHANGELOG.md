@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- `ApiRetryMessage` now reads the keys Claude Code sends: `AttemptNumber` from `attempt` and `DelayMs` from `retry_delay_ms` (the old keys `attempt_number` and `delay_ms` still work), and the new `MaxRetries` from `max_retries`. Before, it read `attempt_number`, `max_attempts` and `delay_ms`, which Claude Code never sends, so all three fields were always 0. `MaxAttempts` is now `MaxRetries + 1` unless the message carries `max_attempts`, and is deprecated in favor of `MaxRetries`. `ErrorMessage` is deprecated: Claude Code does not send `error_message`, so it stays empty; use `Error` and `ErrorStatus`. The JSON tags of `AttemptNumber` and `DelayMs` now name the wire keys. Found while porting TypeScript SDK v0.3.348 (the shape is unchanged since v0.2.77). ([#990](https://github.com/Flohs/claude-agent-sdk-go/issues/990))
+
 ## [4.19.0] - 2026-12-15
 
 ### Added

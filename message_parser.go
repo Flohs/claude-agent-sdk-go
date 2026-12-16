@@ -393,10 +393,16 @@ func parseSystemMessage(data map[string]any) (Message, error) {
 	case "api_retry":
 		msg := &ApiRetryMessage{
 			SystemMessage: base,
-			AttemptNumber: intField(data, "attempt_number"),
+			AttemptNumber: intFieldOr(data, "attempt", "attempt_number"),
+			MaxRetries:    intField(data, "max_retries"),
 			MaxAttempts:   intField(data, "max_attempts"),
-			DelayMs:       intField(data, "delay_ms"),
+			DelayMs:       intFieldOr(data, "retry_delay_ms", "delay_ms"),
 			ErrorMessage:  stringField(data, "error_message"),
+		}
+		if _, ok := data["max_attempts"]; !ok {
+			if _, ok := data["max_retries"]; ok {
+				msg.MaxAttempts = msg.MaxRetries + 1
+			}
 		}
 		if v, ok := data["error_status"]; ok {
 			if status := intFromAny(v); status != 0 {
@@ -1087,6 +1093,14 @@ func stringField(m map[string]any, key string) string {
 
 func intField(m map[string]any, key string) int {
 	return intFromAny(m[key])
+}
+
+// intFieldOr reads key from m, or fallback when key is absent.
+func intFieldOr(m map[string]any, key, fallback string) int {
+	if _, ok := m[key]; ok {
+		return intField(m, key)
+	}
+	return intField(m, fallback)
 }
 
 func intFromAny(v any) int {

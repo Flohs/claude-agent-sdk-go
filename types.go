@@ -1536,16 +1536,30 @@ const (
 // encounters a transient API error. Port of TypeScript SDK v0.2.77.
 type ApiRetryMessage struct {
 	SystemMessage
-	// AttemptNumber is the current attempt (1-based; 1 = first retry after the initial failure).
-	AttemptNumber int `json:"attempt_number"`
-	// MaxAttempts is the maximum number of attempts, including the initial one.
-	MaxAttempts int `json:"max_attempts"`
-	// DelayMs is the delay in milliseconds before this attempt.
-	DelayMs int `json:"delay_ms"`
+	// AttemptNumber is the current attempt (1-based; 1 = first retry after
+	// the initial failure), read from "attempt" (or the legacy
+	// "attempt_number").
+	AttemptNumber int `json:"attempt"`
+	// MaxRetries is the most retries Claude Code makes, read from
+	// "max_retries".
+	MaxRetries int `json:"max_retries"`
+	// MaxAttempts is the maximum number of attempts, including the initial
+	// one: MaxRetries + 1, unless the message carries "max_attempts".
+	//
+	// Deprecated: Claude Code sends max_retries, not max_attempts; use
+	// MaxRetries instead.
+	MaxAttempts int `json:"max_attempts,omitempty"`
+	// DelayMs is the delay in milliseconds before this attempt, read from
+	// "retry_delay_ms" (or the legacy "delay_ms").
+	DelayMs int `json:"retry_delay_ms"`
 	// ErrorStatus is the HTTP status code that triggered the retry (e.g. 429, 529).
 	// Nil when the error was not an HTTP error.
 	ErrorStatus *int `json:"error_status,omitempty"`
-	// ErrorMessage is a human-readable description of the error that triggered the retry.
+	// ErrorMessage is a human-readable description of the error that
+	// triggered the retry, read from "error_message".
+	//
+	// Deprecated: Claude Code does not send error_message, so this is
+	// empty; use Error and ErrorStatus instead.
 	ErrorMessage string `json:"error_message,omitempty"`
 	// Error is the machine-readable error category: "rate_limit" for 429
 	// responses and "overloaded" for 529 responses. Empty when not provided by
