@@ -5,6 +5,7 @@ import (
 	"io"
 	"os/exec"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -922,6 +923,17 @@ func TestBuildCommand_SettingSources(t *testing.T) {
 				t.Error("--setting-sources flag should not be present when SettingSources is nil")
 				return
 			}
+		}
+	})
+
+	t.Run("empty setting sources loads none", func(t *testing.T) {
+		transport := &SubprocessTransport{
+			cliPath: "claude",
+			options: &Options{SettingSources: []SettingSource{}},
+		}
+		cmd := transport.buildCommand()
+		if !slices.Contains(cmd, "--setting-sources=") {
+			t.Errorf("expected --setting-sources= (no sources) in %v", cmd)
 		}
 	})
 
