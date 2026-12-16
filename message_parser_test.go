@@ -4247,3 +4247,48 @@ func TestParseMessage_ApiRetry_NoResponse(t *testing.T) {
 		t.Errorf("NoResponse = %+v, want nil", *nr)
 	}
 }
+
+func TestParseMessage_ApiRetry_UsageLimit(t *testing.T) {
+	msg, err := ParseMessage(map[string]any{
+		"type":           "system",
+		"subtype":        "api_retry",
+		"attempt":        float64(1),
+		"max_retries":    float64(10),
+		"retry_delay_ms": float64(21600000),
+		"error_status":   float64(429),
+		"error":          "rate_limit",
+		"usage_limit":    map[string]any{"rate_limit_type": "five_hour", "resets_at": float64(1797400000)},
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	m := msg.(*ApiRetryMessage)
+	if m.UsageLimit == nil {
+		t.Fatal("UsageLimit = nil, want set")
+	}
+	if m.UsageLimit.RateLimitType != "five_hour" || m.UsageLimit.ResetsAt != 1797400000 {
+		t.Errorf("UsageLimit = %+v, want {five_hour 1797400000}", *m.UsageLimit)
+	}
+
+	// rate_limit_type is absent when the API didn't name a limit.
+	msg, err = ParseMessage(map[string]any{
+		"type":        "system",
+		"subtype":     "api_retry",
+		"usage_limit": map[string]any{"resets_at": float64(1797400000)},
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	ul := msg.(*ApiRetryMessage).UsageLimit
+	if ul == nil || ul.RateLimitType != "" || ul.ResetsAt != 1797400000 {
+		t.Errorf("UsageLimit = %+v, want {\"\" 1797400000}", ul)
+	}
+
+	msg, err = ParseMessage(map[string]any{"type": "system", "subtype": "api_retry"})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if ul := msg.(*ApiRetryMessage).UsageLimit; ul != nil {
+		t.Errorf("UsageLimit = %+v, want nil", *ul)
+	}
+}
