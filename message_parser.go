@@ -412,6 +412,12 @@ func parseSystemMessage(data map[string]any) (Message, error) {
 		if errStr, ok := data["error"].(string); ok {
 			msg.Error = ApiRetryError(errStr)
 		}
+		if nr, ok := data["no_response"].(map[string]any); ok {
+			msg.NoResponse = &ApiRetryNoResponse{
+				WaitedMs:    intField(nr, "waited_ms"),
+				RetryWaitMs: intField(nr, "retry_wait_ms"),
+			}
+		}
 		return msg, nil
 
 	case "memory_recall":
