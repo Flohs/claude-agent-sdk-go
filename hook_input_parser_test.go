@@ -336,8 +336,17 @@ func TestParseHookInput_UserPromptSubmit_Attachments(t *testing.T) {
 		{Type: UserPromptAttachmentDocument, MediaType: "application/pdf"},
 		{Type: UserPromptAttachmentImage},
 	}
-	if !reflect.DeepEqual(typed.Attachments, want) {
+	if typed.Attachments == nil || !reflect.DeepEqual(*typed.Attachments, want) {
 		t.Errorf("Attachments = %+v, want %+v", typed.Attachments, want)
+	}
+
+	// An empty list is reported as nil, as an absent one is.
+	result, err = ParseHookInput(merge(base("UserPromptSubmit"), HookInput{"prompt": "hi", "attachments": []any{}}))
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if a := result.(*UserPromptSubmitHookInput).Attachments; a != nil {
+		t.Errorf("Attachments = %+v, want nil for an empty list", *a)
 	}
 
 	result, err = ParseHookInput(merge(base("UserPromptSubmit"), HookInput{"prompt": "hi"}))
@@ -2029,6 +2038,15 @@ func TestParseHookInput_ModelAndContextWindow(t *testing.T) {
 		if _, ok := m[k]; ok {
 			t.Errorf("%s should be omitted from JSON when unset", k)
 		}
+	}
+}
+
+// UserPromptSubmitHookInput was comparable in v4.19.0 and must stay so.
+func TestUserPromptSubmitHookInput_Comparable(t *testing.T) {
+	a := UserPromptSubmitHookInput{Prompt: "hi"}
+	b := UserPromptSubmitHookInput{Prompt: "hi"}
+	if a != b {
+		t.Error("equal values compare unequal")
 	}
 }
 

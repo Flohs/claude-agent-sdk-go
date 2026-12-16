@@ -427,10 +427,11 @@ func mapSliceField(m map[string]any, key string) []map[string]any {
 }
 
 // parseUserPromptAttachments reads the attachments list of a
-// UserPromptSubmit hook input, skipping entries that are not objects.
-func parseUserPromptAttachments(m map[string]any, key string) []UserPromptAttachment {
+// UserPromptSubmit hook input, skipping entries that are not objects. It
+// returns nil when no attachment remains.
+func parseUserPromptAttachments(m map[string]any, key string) *[]UserPromptAttachment {
 	raw, _ := m[key].([]any)
-	if raw == nil {
+	if len(raw) == 0 {
 		return nil
 	}
 	result := make([]UserPromptAttachment, 0, len(raw))
@@ -445,7 +446,10 @@ func parseUserPromptAttachments(m map[string]any, key string) []UserPromptAttach
 			FilePath:  stringField(entry, "file_path"),
 		})
 	}
-	return result
+	if len(result) == 0 {
+		return nil
+	}
+	return &result
 }
 
 func parseBackgroundTaskSummaries(m map[string]any, key string) []BackgroundTaskSummary {
