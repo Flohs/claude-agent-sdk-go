@@ -4156,3 +4156,63 @@ func TestParseMessage_ResultPermissionDenialNobodyToAsk(t *testing.T) {
 		t.Errorf("AutoModeUnchecked = %q, want %q", got, AutoModeUncheckedNobodyToAsk)
 	}
 }
+
+// TestParseMessage_ApiRetry_WireKeys checks the keys Claude Code sends
+// (SDKAPIRetryMessage in the TypeScript SDK's sdk.d.ts).
+func TestParseMessage_ApiRetry_WireKeys(t *testing.T) {
+	data := map[string]any{
+		"type":           "system",
+		"subtype":        "api_retry",
+		"attempt":        float64(3),
+		"max_retries":    float64(10),
+		"retry_delay_ms": float64(2500),
+		"error_status":   nil,
+		"error":          "rate_limit",
+		"uuid":           "u-1",
+		"session_id":     "s-1",
+	}
+	msg, err := ParseMessage(data)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	m, ok := msg.(*ApiRetryMessage)
+	if !ok {
+		t.Fatalf("expected *ApiRetryMessage, got %T", msg)
+	}
+	if m.AttemptNumber != 3 {
+		t.Errorf("AttemptNumber = %d, want 3", m.AttemptNumber)
+	}
+	if m.MaxRetries != 10 {
+		t.Errorf("MaxRetries = %d, want 10", m.MaxRetries)
+	}
+	if m.MaxAttempts != 11 {
+		t.Errorf("MaxAttempts = %d, want 11 (MaxRetries + 1)", m.MaxAttempts)
+	}
+	if m.DelayMs != 2500 {
+		t.Errorf("DelayMs = %d, want 2500", m.DelayMs)
+	}
+	if m.ErrorStatus != nil {
+		t.Errorf("ErrorStatus = %v, want nil", *m.ErrorStatus)
+	}
+	if m.Error != ApiRetryErrorRateLimit {
+		t.Errorf("Error = %q, want rate_limit", m.Error)
+	}
+	if m.ErrorMessage != "" {
+		t.Errorf("ErrorMessage = %q, want empty", m.ErrorMessage)
+	}
+}
+
+func TestParseMessage_ApiRetry_NoMaxRetries(t *testing.T) {
+	msg, err := ParseMessage(map[string]any{
+		"type":    "system",
+		"subtype": "api_retry",
+		"attempt": float64(1),
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	m := msg.(*ApiRetryMessage)
+	if m.MaxRetries != 0 || m.MaxAttempts != 0 {
+		t.Errorf("MaxRetries = %d, MaxAttempts = %d, want 0 and 0", m.MaxRetries, m.MaxAttempts)
+	}
+}
