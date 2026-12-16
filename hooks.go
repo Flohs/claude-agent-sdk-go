@@ -248,9 +248,10 @@ type UserPromptSubmitHookInput struct {
 	SessionTitle string `json:"session_title,omitempty"`
 	// Attachments lists the images and documents sent with the prompt. Nil
 	// when there are none and from Claude Code versions that predate it.
-	// Files that the prompt names by path are not listed. Port of
+	// Files that the prompt names by path are not listed. It is a pointer
+	// so that UserPromptSubmitHookInput stays comparable. Port of
 	// TypeScript SDK v0.3.348.
-	Attachments []UserPromptAttachment `json:"attachments,omitempty"`
+	Attachments *[]UserPromptAttachment `json:"attachments,omitempty"`
 }
 
 // UserPromptSource identifies who authored or injected a prompt, as reported
