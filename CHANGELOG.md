@@ -12,6 +12,7 @@
 ### Changed
 
 - `Options.SettingSources` now warns that `"project"` and `"local"` load by default and let files in or above `Cwd` run commands, such as hooks, without asking. In a folder you don't trust, pass `[]SettingSource{}` so that neither loads. This is not a sandbox: Claude can still run tools there. It also documents that nil loads every source and an empty, non-nil slice loads none. Documentation only. Port of TypeScript SDK v0.3.348 (found by diffing the npm `sdk.d.ts` for v0.3.347 → v0.3.348); Python SDK v0.2.195 has no equivalent. ([#1000](https://github.com/Flohs/claude-agent-sdk-go/issues/1000))
+- `ConversationResetMessage.NewConversationID` now says to read the new session ID from the next `ResultMessage`, not from the next message. `ConversationResetMessage.SessionID` now says that messages arriving right after the reset can still carry the old ID. Documentation only. Port of Python SDK v0.2.195 (found by diffing the PyPI sdists for v0.2.194 → v0.2.195); TypeScript SDK v0.3.348 has no equivalent. ([#1002](https://github.com/Flohs/claude-agent-sdk-go/issues/1002))
 
 ### Fixed
 
