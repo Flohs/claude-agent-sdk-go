@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [4.21.0] - 2026-12-17
+
 ### Added
 
 - `UserMessage.ToolUseResultValue` (`any`): the tool's own result as Claude Code sent it, whatever its JSON type: a `map[string]any` for most built-in tools, a `[]any` for MCP tools, a string for a failed or denied call. Before, a result that was not an object was dropped, because `UserMessage.ToolUseResult` holds only the object form; that field is unchanged. `ToolUseResultValue` is not marshaled to JSON. Port of Python SDK v0.2.198 (found by diffing the PyPI sdists for v0.2.195 → v0.2.198); the TypeScript SDK types the field as `unknown`. ([#1007](https://github.com/Flohs/claude-agent-sdk-go/issues/1007))
