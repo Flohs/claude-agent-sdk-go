@@ -140,11 +140,21 @@ func (ServerToolResultBlock) contentBlockMarker() {}
 
 // UserMessage represents a user message.
 type UserMessage struct {
-	Content         any            `json:"content"` // string | []ContentBlock
-	UUID            string         `json:"uuid,omitempty"`
-	ParentToolUseID string         `json:"parent_tool_use_id,omitempty"`
-	ToolUseResult   map[string]any `json:"tool_use_result,omitempty"`
-	Timestamp       string         `json:"timestamp,omitempty"`
+	Content         any    `json:"content"` // string | []ContentBlock
+	UUID            string `json:"uuid,omitempty"`
+	ParentToolUseID string `json:"parent_tool_use_id,omitempty"`
+	// ToolUseResult is the tool's own result when Claude Code sent it as a
+	// JSON object, which built-in tools usually do. Nil when the result is
+	// absent or is not an object; ToolUseResultValue holds it either way.
+	ToolUseResult map[string]any `json:"tool_use_result,omitempty"`
+	// ToolUseResultValue is the tool's own result as Claude Code sent it:
+	// a map[string]any for most built-in tools, a []any for MCP tools, a
+	// string for a failed or denied call, or another JSON value. Check its
+	// type before reading it. Nil when the message carries no result. It is
+	// not marshaled to JSON; ToolUseResult carries the object form. Port of
+	// Python SDK v0.2.198 (the TypeScript SDK types the field as unknown).
+	ToolUseResultValue any    `json:"-"`
+	Timestamp          string `json:"timestamp,omitempty"`
 	// IsMeta indicates this message is metadata rather than visible
 	// conversation content (e.g. a synthetic message generated internally by
 	// the SDK or CLI). Port of TypeScript SDK v0.3.198.

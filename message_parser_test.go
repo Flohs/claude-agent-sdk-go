@@ -4292,3 +4292,69 @@ func TestParseMessage_ApiRetry_UsageLimit(t *testing.T) {
 		t.Errorf("UsageLimit = %+v, want nil", *ul)
 	}
 }
+
+func TestParseMessage_UserMessage_ToolUseResultValue(t *testing.T) {
+	cases := []struct {
+		name    string
+		result  any
+		wantMap bool
+	}{
+		{"object", map[string]any{"stdout": "ok"}, true},
+		{"list from an MCP tool", []any{map[string]any{"type": "text", "text": "hi"}}, false},
+		{"string from a denied call", "Error: permission denied", false},
+		{"number", float64(3), false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			msg, err := ParseMessage(map[string]any{
+				"type":            "user",
+				"message":         map[string]any{"content": "x"},
+				"tool_use_result": tc.result,
+			})
+			if err != nil {
+				t.Fatalf("unexpected error: %v", err)
+			}
+			user := msg.(*UserMessage)
+			if !reflect.DeepEqual(user.ToolUseResultValue, tc.result) {
+				t.Fatalf("ToolUseResultValue = %#v, want %#v", user.ToolUseResultValue, tc.result)
+			}
+			if tc.wantMap {
+				if !reflect.DeepEqual(user.ToolUseResult, tc.result) {
+					t.Fatalf("ToolUseResult = %#v, want %#v", user.ToolUseResult, tc.result)
+				}
+			} else if user.ToolUseResult != nil {
+				t.Fatalf("ToolUseResult = %#v, want nil for a non-object result", user.ToolUseResult)
+			}
+		})
+	}
+}
+
+func TestParseMessage_UserMessage_ToolUseResultAbsent(t *testing.T) {
+	for _, data := range []map[string]any{
+		{"type": "user", "message": map[string]any{"content": "x"}},
+		{"type": "user", "message": map[string]any{"content": "x"}, "tool_use_result": nil},
+	} {
+		msg, err := ParseMessage(data)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		user := msg.(*UserMessage)
+		if user.ToolUseResultValue != nil || user.ToolUseResult != nil {
+			t.Fatalf("want nil results, got %#v and %#v", user.ToolUseResultValue, user.ToolUseResult)
+		}
+	}
+}
+
+func TestUserMessage_ToolUseResultValueNotMarshaled(t *testing.T) {
+	data, err := json.Marshal(UserMessage{
+		Content:            "x",
+		ToolUseResult:      map[string]any{"a": "b"},
+		ToolUseResultValue: map[string]any{"a": "b"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := string(data); !strings.Contains(got, `"tool_use_result":{"a":"b"}`) || strings.Count(got, "tool_use_result") != 1 {
+		t.Fatalf("unexpected JSON: %s", got)
+	}
+}
