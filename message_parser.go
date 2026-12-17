@@ -66,8 +66,11 @@ func parseUserMessage(data map[string]any) (*UserMessage, error) {
 		AgentID:         stringField(data, "agent_id"),
 	}
 
-	if tr, ok := data["tool_use_result"].(map[string]any); ok {
-		msg.ToolUseResult = tr
+	if tr, ok := data["tool_use_result"]; ok && tr != nil {
+		msg.ToolUseResultValue = tr
+		if m, ok := tr.(map[string]any); ok {
+			msg.ToolUseResult = m
+		}
 	}
 
 	rawMessage, exists := data["message"]
