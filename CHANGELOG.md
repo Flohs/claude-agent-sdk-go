@@ -6,6 +6,10 @@
 
 - `UserMessage.ToolUseResultValue` (`any`): the tool's own result as Claude Code sent it, whatever its JSON type: a `map[string]any` for most built-in tools, a `[]any` for MCP tools, a string for a failed or denied call. Before, a result that was not an object was dropped, because `UserMessage.ToolUseResult` holds only the object form; that field is unchanged. `ToolUseResultValue` is not marshaled to JSON. Port of Python SDK v0.2.198 (found by diffing the PyPI sdists for v0.2.195 → v0.2.198); the TypeScript SDK types the field as `unknown`. ([#1007](https://github.com/Flohs/claude-agent-sdk-go/issues/1007))
 
+### Changed
+
+- `Options.McpServersDelivery` now documents that with `"initialize"` a wrapper (`Options.CLIPath`) that reads or filters `--mcp-config` on the command line does not see the servers and cannot remove them that way, and that with either delivery the servers (other than in-process SDK servers) are read when `Client.Connect` or `Query` starts Claude Code, so a later change to the map is not sent. Documentation only. Port of TypeScript SDK v0.3.349 (found by diffing the npm `sdk.d.ts` for v0.3.348 → v0.3.351); Python SDK v0.2.198 has no equivalent. ([#1009](https://github.com/Flohs/claude-agent-sdk-go/issues/1009))
+
 ## [4.20.0] - 2026-12-16
 
 ### Added
