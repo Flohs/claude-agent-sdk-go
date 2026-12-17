@@ -825,7 +825,13 @@ type Options struct {
 	//     Claude Code took the servers at launch, which does not mean each
 	//     one connected; on false the session may run without them, and a
 	//     warning is written to stderr. Claude Code does not pass them on to
-	//     Claude Code processes it starts, such as a background session.
+	//     Claude Code processes it starts, such as a background session. A
+	//     wrapper (CLIPath) that reads or filters --mcp-config on the command
+	//     line does not see these servers and cannot remove them that way.
+	//
+	// With either delivery, servers other than in-process SDK servers are
+	// read when Client.Connect or Query starts Claude Code, so a later
+	// change to the map is not sent (use Client.SetMcpServers instead).
 	//
 	// McpServers given as a string (a JSON document or file path), and a
 	// launch whose ExtraArgs include "sdk-url", always use --mcp-config.
