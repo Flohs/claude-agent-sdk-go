@@ -1252,6 +1252,10 @@ type Options struct {
 	// when the prompt text is assembled from content the end user did not
 	// type (prior turns, tool results, third-party text), so a stray
 	// "@/absolute/path" inside it cannot make Claude Code read a local file.
+	// A "/name" in the text does not count as the user typing it, so Claude
+	// cannot run a skill set to disable-model-invocation or
+	// user-invocable-only on the strength of it, except under
+	// "claude -p --cloud", which drops the field (TypeScript SDK v0.3.352).
 	//
 	// On current Claude Code versions a turn delivered this way also skips
 	// the turn-start attachment pass as a whole: "@server:resource" MCP
