@@ -9,6 +9,10 @@
 - `SandboxNetworkConfig.AllowLocalPorts` (macOS only): localhost TCP ports sandboxed commands can connect to directly; a local address in `DeniedDomains` closes the port. Also `SandboxTLSTerminateConfig.ExcludeDomains` (hosts whose HTTPS is left as it is, for programs that pin certificates), `OnlyWhereNeeded` (inspect HTTPS only where a network rule or a masked credential needs it, so WebSockets and programs with their own certificate authorities work on other allowed hosts) and `ExtraCACertPaths` (PEM files of further certificate authorities sandboxed commands trust). `SandboxNetworkConfig.AllowUnixSockets` now documents that, where the sandbox limits only the network, the launchd `Listeners` socket names the system SSH agent. Port of TypeScript SDK v0.3.352 (found by diffing the npm `sdk.d.ts` for v0.3.351 → v0.3.352); Python SDK v0.2.199 has no equivalent. ([#1016](https://github.com/Flohs/claude-agent-sdk-go/issues/1016))
 - `AssistantContextUsageCategory.ID`: which row of `AssistantMessage.ContextUsage` this is. Stable where `Name` is not, so match a particular row on it; empty from a CLI that predates it. Also the `ContextUsageCategoryID*` constants for its known values (`ContextUsageCategoryIDSystemPrompt`, `ContextUsageCategoryIDMessages`, `ContextUsageCategoryIDFreeSpace` and the rest), which `ContextUsageCategory.ID` uses too; treat an unknown value as absent. Port of TypeScript SDK v0.3.352 (found by diffing the npm `sdk.d.ts` for v0.3.351 → v0.3.352); Python SDK v0.2.199 has no equivalent. ([#1018](https://github.com/Flohs/claude-agent-sdk-go/issues/1018))
 
+### Changed
+
+- `Options.VerbatimPrompts` now documents that a `/name` in the prompt text does not count as the user typing it, so Claude cannot run a skill set to `disable-model-invocation` or `user-invocable-only` on the strength of it, except under `claude -p --cloud`, which drops the field. Documentation only. Port of TypeScript SDK v0.3.352 (found by diffing the npm `sdk.d.ts` for v0.3.351 → v0.3.352); Python SDK v0.2.199 has no equivalent. ([#1020](https://github.com/Flohs/claude-agent-sdk-go/issues/1020))
+
 ## [4.21.0] - 2026-12-17
 
 ### Added
