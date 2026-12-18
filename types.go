@@ -348,9 +348,33 @@ type AssistantContextUsageOverLimit struct {
 	Kind string `json:"kind"`
 }
 
+// Known values of [AssistantContextUsageCategory.ID] and
+// [ContextUsageCategory.ID]. A later Claude Code may add values: treat an
+// unknown value as absent. Port of TypeScript SDK v0.3.352.
+const (
+	ContextUsageCategoryIDSystemPrompt        = "system_prompt"
+	ContextUsageCategoryIDSystemTools         = "system_tools"
+	ContextUsageCategoryIDMCPTools            = "mcp_tools"
+	ContextUsageCategoryIDMCPInstructions     = "mcp_instructions"
+	ContextUsageCategoryIDMCPToolsDeferred    = "mcp_tools_deferred"
+	ContextUsageCategoryIDSystemToolsDeferred = "system_tools_deferred"
+	ContextUsageCategoryIDCustomAgents        = "custom_agents"
+	ContextUsageCategoryIDMemoryFiles         = "memory_files"
+	ContextUsageCategoryIDSkills              = "skills"
+	ContextUsageCategoryIDMessages            = "messages"
+	ContextUsageCategoryIDAutocompactBuffer   = "autocompact_buffer"
+	ContextUsageCategoryIDCompactBuffer       = "compact_buffer"
+	ContextUsageCategoryIDFreeSpace           = "free_space"
+)
+
 // AssistantContextUsageCategory is one row of the /context usage-by-category
 // breakdown.
 type AssistantContextUsageCategory struct {
+	// ID is which row this is, one of the ContextUsageCategoryID constants.
+	// Stable where Name is not: match a particular row on this. Empty from
+	// a CLI that predates it; treat an unknown value as absent. Port of
+	// TypeScript SDK v0.3.352.
+	ID string `json:"id,omitempty"`
 	// Name is the display name of the row as the CLI renders it (e.g.
 	// "Messages" or "MCP tools (deferred)"); use Kind, not Name, to classify
 	// the row.
@@ -2526,10 +2550,9 @@ var (
 
 // ContextUsageCategory is one row of the [ContextUsage] breakdown.
 type ContextUsageCategory struct {
-	// ID identifies which row this is. Stable where Name is not: match a
-	// particular row on this (e.g. "system_prompt", "mcp_instructions",
-	// "messages", "free_space"). Empty from a CLI that predates it; treat an
-	// unknown value as absent.
+	// ID identifies which row this is, one of the ContextUsageCategoryID
+	// constants. Stable where Name is not: match a particular row on this.
+	// Empty from a CLI that predates it; treat an unknown value as absent.
 	ID         string `json:"id,omitempty"`
 	Name       string `json:"name"`
 	Tokens     int    `json:"tokens"`

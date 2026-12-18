@@ -3246,7 +3246,7 @@ func TestParseAssistantMessage_ContextUsage(t *testing.T) {
 				"kind":        "hard_limit",
 			},
 			"categories": []any{
-				map[string]any{"name": "Messages", "tokens": float64(150000), "kind": "used"},
+				map[string]any{"id": "messages", "name": "Messages", "tokens": float64(150000), "kind": "used"},
 				map[string]any{"name": "Free space", "tokens": float64(-10000), "kind": "free"},
 			},
 			"mcp_tools": []any{
@@ -3282,7 +3282,10 @@ func TestParseAssistantMessage_ContextUsage(t *testing.T) {
 		t.Errorf("unexpected OverLimit: %+v", cu.OverLimit)
 	}
 	if len(cu.Categories) != 2 || cu.Categories[0].Name != "Messages" || cu.Categories[0].Kind != "used" {
-		t.Errorf("unexpected Categories: %+v", cu.Categories)
+		t.Fatalf("unexpected Categories: %+v", cu.Categories)
+	}
+	if cu.Categories[0].ID != ContextUsageCategoryIDMessages || cu.Categories[1].ID != "" {
+		t.Errorf("Categories IDs = %q, %q; want %q and empty when absent", cu.Categories[0].ID, cu.Categories[1].ID, ContextUsageCategoryIDMessages)
 	}
 	if len(cu.MCPTools) != 1 || cu.MCPTools[0].Name != "mcp__linear__create_issue" || cu.MCPTools[0].ServerName != "linear" {
 		t.Errorf("unexpected MCPTools: %+v", cu.MCPTools)
