@@ -931,6 +931,7 @@ func parseAssistantContextUsage(m map[string]any) *AssistantContextUsage {
 		for _, rc := range rawCategories {
 			if c, ok := rc.(map[string]any); ok {
 				cu.Categories = append(cu.Categories, AssistantContextUsageCategory{
+					ID:     stringField(c, "id"),
 					Name:   stringField(c, "name"),
 					Tokens: intField(c, "tokens"),
 					Kind:   stringField(c, "kind"),
