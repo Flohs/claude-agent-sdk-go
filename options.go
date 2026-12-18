@@ -425,13 +425,56 @@ const (
 	WorkflowSizeGuidelineLarge WorkflowSizeGuideline = "large"
 )
 
+// SandboxDefault is what the sandbox does with whatever no list names. See
+// [SandboxSettings.Default], [SandboxFilesystemConfig.Default] and
+// [SandboxNetworkConfig.Default]. Port of TypeScript SDK v0.3.352.
+type SandboxDefault string
+
+const (
+	// SandboxDefaultAllow leaves what no list names open.
+	SandboxDefaultAllow SandboxDefault = "allow"
+	// SandboxDefaultDeny closes what no list names.
+	SandboxDefaultDeny SandboxDefault = "deny"
+)
+
+// SandboxNetworkAppliesTo selects what the sandbox's network rules hold. See
+// [SandboxNetworkConfig.AppliesTo]. Port of TypeScript SDK v0.3.352.
+type SandboxNetworkAppliesTo string
+
+const (
+	// SandboxNetworkAppliesToCommands holds sandboxed commands only, Claude
+	// Code's default.
+	SandboxNetworkAppliesToCommands SandboxNetworkAppliesTo = "commands"
+	// SandboxNetworkAppliesToEverything also holds WebFetch, Claude in
+	// Chrome, language servers and plugin programs (macOS only).
+	SandboxNetworkAppliesToEverything SandboxNetworkAppliesTo = "everything"
+)
+
 // SandboxNetworkConfig contains network configuration for sandbox.
 type SandboxNetworkConfig struct {
-	AllowUnixSockets    []string `json:"allowUnixSockets,omitempty"`
-	AllowAllUnixSockets *bool    `json:"allowAllUnixSockets,omitempty"`
-	AllowLocalBinding   *bool    `json:"allowLocalBinding,omitempty"`
-	HTTPProxyPort       *int     `json:"httpProxyPort,omitempty"`
-	SOCKSProxyPort      *int     `json:"socksProxyPort,omitempty"`
+	// Default, when SandboxDefaultDeny, means a host that no list names is
+	// never allowed by default. Needed beside SandboxSettings.Default
+	// SandboxDefaultAllow. Claude Code ignores any other value. Port of
+	// TypeScript SDK v0.3.352.
+	Default SandboxDefault `json:"default,omitempty"`
+	// AppliesTo (macOS only) selects what the network rules hold.
+	// SandboxNetworkAppliesToEverything turns the sandbox on unless Enabled
+	// is false, and holds sandboxed commands, WebFetch, Claude in Chrome,
+	// language servers and plugin programs to AllowedDomains; hook
+	// commands, MCP servers and sign-in helpers are not held. Anything else
+	// is refused at once, and you are asked on a prompt that does not
+	// block; a yes has Claude try again. Computer use is off. Cloud
+	// sessions and Claude Desktop's own tools are not held. A program has
+	// to use the proxy in HTTPS_PROXY (Node 22.21 or later, or 24.5 or
+	// later). Takes effect at the next start. Only honored from managed,
+	// --settings or user settings. Empty leaves Claude Code's default,
+	// SandboxNetworkAppliesToCommands. Port of TypeScript SDK v0.3.352.
+	AppliesTo           SandboxNetworkAppliesTo `json:"appliesTo,omitempty"`
+	AllowUnixSockets    []string                `json:"allowUnixSockets,omitempty"`
+	AllowAllUnixSockets *bool                   `json:"allowAllUnixSockets,omitempty"`
+	AllowLocalBinding   *bool                   `json:"allowLocalBinding,omitempty"`
+	HTTPProxyPort       *int                    `json:"httpProxyPort,omitempty"`
+	SOCKSProxyPort      *int                    `json:"socksProxyPort,omitempty"`
 	// AllowedDomains restricts outbound connections to the listed hostnames.
 	AllowedDomains []string `json:"allowedDomains,omitempty"`
 	// DeniedDomains blocks outbound connections to the listed hostnames.
@@ -533,6 +576,16 @@ type SandboxFilesystemConfig struct {
 	// filesystem, a credentials file deny entry or a "standard" credentials
 	// preset. Port of Python SDK v0.2.191.
 	Disabled *bool `json:"disabled,omitempty"`
+	// Default (macOS and Linux/WSL only) is whether sandboxed commands can
+	// write a path that no list names. Empty falls back to
+	// SandboxSettings.Default. Under SandboxDefaultAllow, DenyRead,
+	// DenyWrite and Read and Edit deny rules still hold. Files stay closed
+	// where any settings say SandboxDefaultDeny, list credentials files,
+	// set a credentials preset or blockReadsOutsideWorkingDirectories, or
+	// where --settings sets enabled without it. SandboxDefaultAllow is read
+	// from the same settings as for SandboxSettings.Default. Port of
+	// TypeScript SDK v0.3.352.
+	Default SandboxDefault `json:"default,omitempty"`
 }
 
 // SandboxCredentialFileEntry declares a single file or directory path to
@@ -705,6 +758,16 @@ type SandboxCredentialsConfig struct {
 // SandboxSettings controls bash command sandboxing.
 type SandboxSettings struct {
 	Enabled *bool `json:"enabled,omitempty"`
+	// Default is what the sandbox does with whatever no list names.
+	// SandboxDefaultDeny, Claude Code's default, is the full sandbox.
+	// SandboxDefaultAllow is macOS only and needs Network.Default
+	// SandboxDefaultDeny: sandboxed commands are held in what could reach
+	// the network, and files are open. Where there are managed settings,
+	// only they can set SandboxDefaultAllow; otherwise it is read from
+	// --settings if that sets it, else from user settings.
+	// SandboxDefaultDeny in any other settings keeps files closed. Port of
+	// TypeScript SDK v0.3.352.
+	Default SandboxDefault `json:"default,omitempty"`
 	// AutoAllowBashIfSandboxed (macOS and Linux/WSL only) approves a Bash
 	// command that will run inside the sandbox without a permission prompt,
 	// unless a deny rule, a command-specific ask rule or a safety check stops
@@ -1157,8 +1220,12 @@ type Options struct {
 	// credentials.envVars are combined instead, and ripgrep and
 	// network.tlsTerminate are replaced whole. Values from Settings are
 	// dropped where they would undo this option: filesystem.disabled: true,
-	// when Sandbox sets Filesystem, a credentials file entry or the
-	// "standard" credentials preset but not Filesystem.Disabled;
+	// when Sandbox sets Filesystem, a credentials file entry, the
+	// "standard" credentials preset or Default SandboxDefaultDeny but not
+	// Filesystem.Disabled; default and filesystem.default "allow", in the
+	// same case unless Sandbox chooses SandboxDefaultAllow itself
+	// (Filesystem.Default, else Default), with default kept when Sandbox
+	// sets Default (TypeScript SDK v0.3.352);
 	// network.httpProxyPort or network.socksProxyPort, when Sandbox sets
 	// Network.AllowedDomains, Network.DeniedDomains or
 	// Network.StrictAllowlist true but not that port; and a

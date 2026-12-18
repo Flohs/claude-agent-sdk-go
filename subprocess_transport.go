@@ -1221,17 +1221,20 @@ var sandboxProxyPorts = []string{"httpProxyPort", "socksProxyPort"}
 // A key sandbox sets replaces the value from base and keys it leaves out
 // keep it; nested objects merge key by key, except those in
 // sandboxReplacedWhole, and the lists in sandboxCombinedLists are combined.
-// Two values from base are then dropped where they would undo the option:
+// Values from base are then dropped where they would undo the option:
 // filesystem.disabled: true, when sandbox sets Filesystem, a credentials
-// file entry or the "standard" credentials preset but not
-// Filesystem.Disabled; and network.httpProxyPort or network.socksProxyPort,
+// file entry, the "standard" credentials preset or Default "deny" but not
+// Filesystem.Disabled; default and filesystem.default "allow", in the same
+// case unless sandbox chooses "allow" itself (Filesystem.Default, else
+// Default), with default kept when sandbox sets Default; and
+// network.httpProxyPort or network.socksProxyPort,
 // when sandbox sets Network.AllowedDomains, Network.DeniedDomains or
 // Network.StrictAllowlist true but not that port, since traffic through the
 // settings' own proxy would skip those lists. A filesystem.allowRead entry
 // from base is also dropped when it would re-open a path in sandbox's
 // Filesystem.DenyRead, unless sandbox sets Filesystem.AllowRead; see
 // allowReadOutsideDenied. Port of Python SDK v0.2.191 and TypeScript SDK
-// v0.3.341 and v0.3.346.
+// v0.3.341, v0.3.346 and v0.3.352.
 func mergeSandboxSettings(base any, sandbox *SandboxSettings) (map[string]any, error) {
 	data, err := json.Marshal(sandbox)
 	if err != nil {
@@ -1249,10 +1252,25 @@ func mergeSandboxSettings(base any, sandbox *SandboxSettings) (map[string]any, e
 	files, _ := credentials["files"].([]any)
 	// Entries with mode "mask" count too: Claude Code denies reads instead
 	// where it can't mask the path, such as a directory or a glob.
-	configuresFS := setsFS || len(files) > 0 || credentials["preset"] == string(SandboxCredentialsPresetStandard)
+	configuresFS := setsFS || len(files) > 0 || credentials["preset"] == string(SandboxCredentialsPresetStandard) ||
+		option["default"] == string(SandboxDefaultDeny)
 	_, setsDisabled := optionFS["disabled"]
 	if mergedFS, ok := merged["filesystem"].(map[string]any); ok && configuresFS && !setsDisabled && mergedFS["disabled"] == true {
 		delete(mergedFS, "disabled")
+	}
+	// An "allow" default from base would open what the option closes,
+	// unless the option chooses "allow" itself.
+	fsDefault, setsFSDefault := optionFS["default"]
+	if !setsFSDefault {
+		fsDefault = option["default"]
+	}
+	if configuresFS && fsDefault != string(SandboxDefaultAllow) {
+		if _, setsDefault := option["default"]; !setsDefault && merged["default"] == string(SandboxDefaultAllow) {
+			delete(merged, "default")
+		}
+		if mergedFS, ok := merged["filesystem"].(map[string]any); ok && mergedFS["default"] == string(SandboxDefaultAllow) {
+			delete(mergedFS, "default")
+		}
 	}
 
 	if mergedFS, ok := merged["filesystem"].(map[string]any); ok {
