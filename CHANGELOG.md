@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [4.22.0] - 2026-12-18
+
 ### Added
 
 - `SandboxSettings.Default`, `SandboxFilesystemConfig.Default` and `SandboxNetworkConfig.Default` (`SandboxDefault` with `SandboxDefaultAllow` and `SandboxDefaultDeny`): what the sandbox does with whatever no list names. `SandboxSettings.Default` `"deny"` (Claude Code's default) is the full sandbox; `"allow"` is macOS only, needs `Network.Default` `"deny"`, holds sandboxed commands to what could reach the network and leaves files open. `Filesystem.Default` is whether sandboxed commands can write a path no list names, falling back to `Default`. Also `SandboxNetworkConfig.AppliesTo` (`SandboxNetworkAppliesTo` with `SandboxNetworkAppliesToCommands` and `SandboxNetworkAppliesToEverything`): on macOS, `"everything"` also holds WebFetch, Claude in Chrome, language servers and plugin programs to `AllowedDomains`. When `Options.Sandbox` is merged over a sandbox block in `Options.Settings`, `Default` `"deny"` now counts as configuring the filesystem (so `filesystem.disabled: true` from the settings is dropped), and when `Options.Sandbox` configures the filesystem without choosing `"allow"` itself, an `"allow"` from the settings for `default` (unless `Options.Sandbox` sets `Default`) and for `filesystem.default` is dropped. Port of TypeScript SDK v0.3.352 (found by diffing the npm `sdk.d.ts` and `sdk.mjs` for v0.3.351 → v0.3.352); Python SDK v0.2.199 has no equivalent. ([#1012](https://github.com/Flohs/claude-agent-sdk-go/issues/1012))
