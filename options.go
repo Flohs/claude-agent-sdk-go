@@ -581,8 +581,9 @@ type SandboxTLSTerminateConfig struct {
 	CAKeyPath string `json:"caKeyPath,omitempty"`
 	// ExcludeDomains lists hosts whose HTTPS is left as it is, for programs
 	// that pin certificates or present their own. Ignored on native
-	// Windows. Port of TypeScript SDK v0.3.352.
-	ExcludeDomains []string `json:"excludeDomains,omitempty"`
+	// Windows. A pointer so the struct stays comparable; nil when unset.
+	// Port of TypeScript SDK v0.3.352.
+	ExcludeDomains *[]string `json:"excludeDomains,omitempty"`
 	// OnlyWhereNeeded, when true, inspects HTTPS only where a network rule
 	// has to read or ask about requests (a DenyWrite on a whole host too),
 	// or a masked credential can be sent (for a credential with no
@@ -599,9 +600,10 @@ type SandboxTLSTerminateConfig struct {
 	// v0.3.352.
 	OnlyWhereNeeded *bool `json:"onlyWhereNeeded,omitempty"`
 	// ExtraCACertPaths lists PEM files of certificate authorities that
-	// sandboxed commands trust too. Ignored on native Windows. Port of
-	// TypeScript SDK v0.3.352.
-	ExtraCACertPaths []string `json:"extraCaCertPaths,omitempty"`
+	// sandboxed commands trust too. Ignored on native Windows. A pointer so
+	// the struct stays comparable; nil when unset. Port of TypeScript SDK
+	// v0.3.352.
+	ExtraCACertPaths *[]string `json:"extraCaCertPaths,omitempty"`
 }
 
 // SandboxRipgrepConfig is a custom ripgrep command for the sandbox. Port of

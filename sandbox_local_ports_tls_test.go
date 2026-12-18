@@ -11,9 +11,9 @@ func TestSandboxNetworkConfig_AllowLocalPortsAndTLSOptionsJSON(t *testing.T) {
 	net := SandboxNetworkConfig{
 		AllowLocalPorts: []int{3000, 5432},
 		TLSTerminate: &SandboxTLSTerminateConfig{
-			ExcludeDomains:   []string{"pinned.example.com"},
+			ExcludeDomains:   &[]string{"pinned.example.com"},
 			OnlyWhereNeeded:  &yes,
-			ExtraCACertPaths: []string{"/etc/corp-ca.pem"},
+			ExtraCACertPaths: &[]string{"/etc/corp-ca.pem"},
 		},
 	}
 	data, err := json.Marshal(net)
@@ -53,5 +53,17 @@ func TestMergeSandboxSettings_TLSTerminateNewKeysReplacedWhole(t *testing.T) {
 	}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %#v\nwant %#v", got, want)
+	}
+}
+
+// SandboxTLSTerminateConfig was comparable before it gained list fields;
+// keep it so, since callers may compare values or use them as map keys.
+func TestSandboxTLSTerminateConfig_Comparable(t *testing.T) {
+	if !reflect.TypeOf(SandboxTLSTerminateConfig{}).Comparable() {
+		t.Fatal("SandboxTLSTerminateConfig is not comparable")
+	}
+	a := SandboxTLSTerminateConfig{CACertPath: "/ca.pem"}
+	if a != (SandboxTLSTerminateConfig{CACertPath: "/ca.pem"}) {
+		t.Error("equal values compare unequal")
 	}
 }
