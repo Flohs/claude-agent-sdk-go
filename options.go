@@ -479,6 +479,51 @@ type SandboxNetworkConfig struct {
 	AllowedDomains []string `json:"allowedDomains,omitempty"`
 	// DeniedDomains blocks outbound connections to the listed hostnames.
 	DeniedDomains []string `json:"deniedDomains,omitempty"`
+	// AllowRead lists where sandboxed commands may read without a prompt.
+	// A read is a GET or HEAD request with no body, and anything else is a
+	// write. Other requests to a host named here are asked about, whatever
+	// AllowedDomains says. It opens nothing on this computer. A deny beats
+	// an ask, and an ask beats an allow. The request rules (AllowRead,
+	// AllowWrite, AskRead, AskWrite, DenyRead and DenyWrite) need
+	// TLSTerminate from the start of the session: a site that a rule has to
+	// look into is refused without it. A connection to such a site that
+	// can't be read, such as SSH, is asked about, or refused where a deny
+	// rule names the site; for git, see TrustGitOverSsh. Values from
+	// project settings are ignored for AllowRead and AllowWrite, and with
+	// AllowManagedDomainsOnly only managed settings supply them. Port of
+	// TypeScript SDK v0.3.352.
+	AllowRead []SandboxNetworkRule `json:"allowRead,omitempty"`
+	// AllowWrite lists where sandboxed commands may read and write without
+	// a prompt, as AllowRead does. Port of TypeScript SDK v0.3.352.
+	AllowWrite []SandboxNetworkRule `json:"allowWrite,omitempty"`
+	// AskRead lists where reads and writes are refused until you allow them
+	// on a prompt. With StrictAllowlist or AllowManagedDomainsOnly, or
+	// where nobody can be asked, they stay refused. Merged from all
+	// settings sources. Port of TypeScript SDK v0.3.352.
+	AskRead []SandboxNetworkRestrictionRule `json:"askRead,omitempty"`
+	// AskWrite lists where writes are refused until you allow them on a
+	// prompt, as AskRead does. Port of TypeScript SDK v0.3.352.
+	AskWrite []SandboxNetworkRestrictionRule `json:"askWrite,omitempty"`
+	// DenyRead lists where reads and writes are always refused. Merged from
+	// all settings sources. Port of TypeScript SDK v0.3.352.
+	DenyRead []SandboxNetworkRestrictionRule `json:"denyRead,omitempty"`
+	// DenyWrite lists where writes are always refused. Merged from all
+	// settings sources. Port of TypeScript SDK v0.3.352.
+	DenyWrite []SandboxNetworkRestrictionRule `json:"denyWrite,omitempty"`
+	// TrustGitOverSsh (macOS only) lists git hosts, each an exact host and
+	// port such as "github.com:22", where the network rules judge git over
+	// SSH by repository. It allows no host by itself. A fetch counts as one
+	// POST to git-upload-pack under the repository's path, and a push or a
+	// Git LFS upload as one to git-receive-pack. Where the sandbox cannot
+	// run ssh itself, such as behind another proxy or for a rule that reads
+	// headers, the connection is asked about. A deny rule on the host and
+	// port still refuses all SSH there. List only a host where a
+	// repository has the same path over SSH as over HTTPS: GitHub and
+	// GitLab.com do, and Bitbucket Data Center and a plain SSH server
+	// don't. An entry counts only if each settings source with rules on
+	// that host lists it too, or is overridden by one that does. Values
+	// from project settings are ignored. Port of TypeScript SDK v0.3.352.
+	TrustGitOverSsh []string `json:"trustGitOverSsh,omitempty"`
 	// StrictAllowlist, when true, makes the sandbox runtime deterministically
 	// deny hosts not in AllowedDomains instead of prompting. Enforced for
 	// sandboxed commands only — in-process tools such as WebFetch are not
@@ -1216,8 +1261,9 @@ type Options struct {
 	// When Settings also has a sandbox block, Sandbox is merged over it key
 	// by key: a key Sandbox sets replaces the value from Settings, and keys
 	// it leaves out keep it. The lists filesystem.denyRead,
-	// filesystem.denyWrite, network.deniedDomains, credentials.files and
-	// credentials.envVars are combined instead, and ripgrep and
+	// filesystem.denyWrite, network.deniedDomains, network.askRead,
+	// network.askWrite, network.denyRead, network.denyWrite,
+	// credentials.files and credentials.envVars are combined instead, and ripgrep and
 	// network.tlsTerminate are replaced whole. Values from Settings are
 	// dropped where they would undo this option: filesystem.disabled: true,
 	// when Sandbox sets Filesystem, a credentials file entry, the
@@ -1226,9 +1272,12 @@ type Options struct {
 	// same case unless Sandbox chooses SandboxDefaultAllow itself
 	// (Filesystem.Default, else Default), with default kept when Sandbox
 	// sets Default (TypeScript SDK v0.3.352);
-	// network.httpProxyPort or network.socksProxyPort, when Sandbox sets
-	// Network.AllowedDomains, Network.DeniedDomains or
-	// Network.StrictAllowlist true but not that port; and a
+	// network.httpProxyPort, network.socksProxyPort or
+	// network.trustGitOverSsh, when Sandbox sets Network.AllowedDomains,
+	// Network.DeniedDomains, a network request rule (Network.AllowRead,
+	// AllowWrite, AskRead, AskWrite, DenyRead or DenyWrite) or
+	// Network.StrictAllowlist true but not that key (TypeScript SDK
+	// v0.3.352); and a
 	// filesystem.allowRead entry at or inside a path in
 	// Filesystem.DenyRead, when Sandbox sets no Filesystem.AllowRead (an
 	// empty one counts as unset). To keep such a path readable, list it in

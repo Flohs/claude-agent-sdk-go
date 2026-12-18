@@ -1197,6 +1197,10 @@ var sandboxCombinedLists = map[string]bool{
 	"filesystem.denyRead":   true,
 	"filesystem.denyWrite":  true,
 	"network.deniedDomains": true,
+	"network.askRead":       true,
+	"network.askWrite":      true,
+	"network.denyRead":      true,
+	"network.denyWrite":     true,
 	"credentials.files":     true,
 	"credentials.envVars":   true,
 }
@@ -1211,8 +1215,10 @@ var sandboxReplacedWhole = map[string]bool{
 	"network.tlsTerminate": true,
 }
 
-// sandboxProxyPorts are the network keys naming the caller's own proxy.
-var sandboxProxyPorts = []string{"httpProxyPort", "socksProxyPort"}
+// sandboxNetworkBypasses are the network keys that let traffic skip the
+// option's lists: the caller's own proxy, and git over SSH judged by
+// repository.
+var sandboxNetworkBypasses = []string{"httpProxyPort", "socksProxyPort", "trustGitOverSsh"}
 
 // mergeSandboxSettings merges sandbox over base, the sandbox block of the
 // settings (anything but a JSON object counts as empty), and returns the
@@ -1227,10 +1233,11 @@ var sandboxProxyPorts = []string{"httpProxyPort", "socksProxyPort"}
 // Filesystem.Disabled; default and filesystem.default "allow", in the same
 // case unless sandbox chooses "allow" itself (Filesystem.Default, else
 // Default), with default kept when sandbox sets Default; and
-// network.httpProxyPort or network.socksProxyPort,
-// when sandbox sets Network.AllowedDomains, Network.DeniedDomains or
-// Network.StrictAllowlist true but not that port, since traffic through the
-// settings' own proxy would skip those lists. A filesystem.allowRead entry
+// network.httpProxyPort, network.socksProxyPort or network.trustGitOverSsh,
+// when sandbox sets Network.AllowedDomains, Network.DeniedDomains, a
+// network request rule or Network.StrictAllowlist true but not that key,
+// since traffic through the settings' own proxy, or git over SSH, would
+// skip those lists. A filesystem.allowRead entry
 // from base is also dropped when it would re-open a path in sandbox's
 // Filesystem.DenyRead, unless sandbox sets Filesystem.AllowRead; see
 // allowReadOutsideDenied. Port of Python SDK v0.2.191 and TypeScript SDK
@@ -1285,10 +1292,17 @@ func mergeSandboxSettings(base any, sandbox *SandboxSettings) (map[string]any, e
 	mergedNet, _ := merged["network"].(map[string]any)
 	denied, _ := optionNet["deniedDomains"].([]any)
 	_, setsAllowed := optionNet["allowedDomains"]
-	if mergedNet != nil && (setsAllowed || len(denied) > 0 || optionNet["strictAllowlist"] == true) {
-		for _, port := range sandboxProxyPorts {
-			if _, ok := optionNet[port]; !ok {
-				delete(mergedNet, port)
+	setsRequestRule := false
+	for key := range optionNet {
+		if strings.HasSuffix(key, "Read") || strings.HasSuffix(key, "Write") {
+			setsRequestRule = true
+			break
+		}
+	}
+	if mergedNet != nil && (setsAllowed || len(denied) > 0 || setsRequestRule || optionNet["strictAllowlist"] == true) {
+		for _, key := range sandboxNetworkBypasses {
+			if _, ok := optionNet[key]; !ok {
+				delete(mergedNet, key)
 			}
 		}
 	}
