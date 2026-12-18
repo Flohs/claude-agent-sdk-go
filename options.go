@@ -469,12 +469,27 @@ type SandboxNetworkConfig struct {
 	// later). Takes effect at the next start. Only honored from managed,
 	// --settings or user settings. Empty leaves Claude Code's default,
 	// SandboxNetworkAppliesToCommands. Port of TypeScript SDK v0.3.352.
-	AppliesTo           SandboxNetworkAppliesTo `json:"appliesTo,omitempty"`
-	AllowUnixSockets    []string                `json:"allowUnixSockets,omitempty"`
-	AllowAllUnixSockets *bool                   `json:"allowAllUnixSockets,omitempty"`
-	AllowLocalBinding   *bool                   `json:"allowLocalBinding,omitempty"`
-	HTTPProxyPort       *int                    `json:"httpProxyPort,omitempty"`
-	SOCKSProxyPort      *int                    `json:"socksProxyPort,omitempty"`
+	AppliesTo SandboxNetworkAppliesTo `json:"appliesTo,omitempty"`
+	// AllowUnixSockets (macOS only) lists Unix socket paths to allow; it is
+	// ignored on Linux. Where the sandbox limits only the network, the path
+	// of Listeners in the folder "/var/run/com.apple.launchd.*" (under
+	// /tmp on older macOS) names the system SSH agent: commands can then use
+	// its keys and, where /usr/local/lib is writable, have it run code
+	// outside the sandbox (TypeScript SDK v0.3.352).
+	AllowUnixSockets    []string `json:"allowUnixSockets,omitempty"`
+	AllowAllUnixSockets *bool    `json:"allowAllUnixSockets,omitempty"`
+	AllowLocalBinding   *bool    `json:"allowLocalBinding,omitempty"`
+	// AllowLocalPorts (macOS only) lists localhost TCP ports (1 to 65535)
+	// that sandboxed commands can connect to directly. The sandbox does not
+	// filter what the program on that port does for them. A local address
+	// in DeniedDomains closes the port. Read from user, managed/policy or
+	// --settings settings only, and from managed settings alone under
+	// StrictAllowlist, AllowManagedDomainsOnly or a managed
+	// AllowLocalBinding of false; project settings are ignored. Port of
+	// TypeScript SDK v0.3.352.
+	AllowLocalPorts []int `json:"allowLocalPorts,omitempty"`
+	HTTPProxyPort   *int  `json:"httpProxyPort,omitempty"`
+	SOCKSProxyPort  *int  `json:"socksProxyPort,omitempty"`
 	// AllowedDomains restricts outbound connections to the listed hostnames.
 	AllowedDomains []string `json:"allowedDomains,omitempty"`
 	// DeniedDomains blocks outbound connections to the listed hostnames.
@@ -564,6 +579,29 @@ type SandboxTLSTerminateConfig struct {
 	CACertPath string `json:"caCertPath,omitempty"`
 	// CAKeyPath is the path to the CA private key.
 	CAKeyPath string `json:"caKeyPath,omitempty"`
+	// ExcludeDomains lists hosts whose HTTPS is left as it is, for programs
+	// that pin certificates or present their own. Ignored on native
+	// Windows. Port of TypeScript SDK v0.3.352.
+	ExcludeDomains []string `json:"excludeDomains,omitempty"`
+	// OnlyWhereNeeded, when true, inspects HTTPS only where a network rule
+	// has to read or ask about requests (a DenyWrite on a whole host too),
+	// or a masked credential can be sent (for a credential with no
+	// InjectHosts, all of
+	// AllowedDomains). Other allowed hosts pass through, so WebSockets and
+	// programs with their own certificate authorities work there. Their
+	// Host header is not checked, so a command can reach another host on
+	// the same servers, even one with rules. Programs that use the sandbox
+	// certificate bundle need any private certificate authority of those
+	// hosts in ExtraCACertPaths. On macOS this has programs built with Go
+	// 1.27 or later use that bundle in place of the keychain. Where managed
+	// settings set the sandbox's network, only they can turn this on.
+	// Default false. Ignored on native Windows. Port of TypeScript SDK
+	// v0.3.352.
+	OnlyWhereNeeded *bool `json:"onlyWhereNeeded,omitempty"`
+	// ExtraCACertPaths lists PEM files of certificate authorities that
+	// sandboxed commands trust too. Ignored on native Windows. Port of
+	// TypeScript SDK v0.3.352.
+	ExtraCACertPaths []string `json:"extraCaCertPaths,omitempty"`
 }
 
 // SandboxRipgrepConfig is a custom ripgrep command for the sandbox. Port of
