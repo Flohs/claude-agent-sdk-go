@@ -1194,9 +1194,12 @@ func (t *SubprocessTransport) mergesSettings() bool {
 // excludedCommands or an ignoreViolations entry would allow, exempt or hide
 // more than the option chose. Port of Python SDK v0.2.191.
 var sandboxCombinedLists = map[string]bool{
+	"filesystem.deny":       true,
 	"filesystem.denyRead":   true,
 	"filesystem.denyWrite":  true,
 	"network.deniedDomains": true,
+	"network.ask":           true,
+	"network.deny":          true,
 	"network.askRead":       true,
 	"network.askWrite":      true,
 	"network.denyRead":      true,
@@ -1220,6 +1223,73 @@ var sandboxReplacedWhole = map[string]bool{
 // repository.
 var sandboxNetworkBypasses = []string{"httpProxyPort", "socksProxyPort", "trustGitOverSsh"}
 
+// sandboxAllowGroups are keys of a sandbox block's sections that open the
+// same thing: when the option sets any key of a group, the settings' values
+// for every key of that group are dropped, so the settings can't re-open
+// what the option leaves closed under the other spelling. Port of
+// TypeScript SDK v0.3.353.
+var sandboxAllowGroups = []struct {
+	section string
+	keys    []string
+}{
+	{"network", []string{"allow", "allowedDomains"}},
+	{"filesystem", []string{"allow", "allowWrite"}},
+}
+
+// sandboxRenamedKeys translates the deprecated keys that Claude Code
+// v2.1.353 renamed, where the option does not set the new key:
+// filesystem.default, else default, to limits ("deny" to "all", "allow" to
+// "network"), and network.appliesTo to network.covers. The old keys stay,
+// for Claude Code v2.1.352. Port of TypeScript SDK v0.3.353.
+func sandboxRenamedKeys(option map[string]any) {
+	if _, ok := option["limits"]; !ok {
+		filesDefault := option["default"]
+		if fs, ok := option["filesystem"].(map[string]any); ok {
+			if d, ok := fs["default"]; ok {
+				filesDefault = d
+			}
+		}
+		switch filesDefault {
+		case string(SandboxDefaultDeny):
+			option["limits"] = string(SandboxLimitsAll)
+		case string(SandboxDefaultAllow):
+			option["limits"] = string(SandboxLimitsNetwork)
+		}
+	}
+	if network, ok := option["network"].(map[string]any); ok {
+		if _, ok := network["covers"]; !ok {
+			if appliesTo, ok := network["appliesTo"]; ok {
+				network["covers"] = appliesTo
+			}
+		}
+	}
+}
+
+// sandboxDeniedReadPaths returns the paths the option denies reading:
+// filesystem.denyRead, and the filesystem.deny entries without access.
+func sandboxDeniedReadPaths(optionFS map[string]any) []any {
+	denied, _ := optionFS["denyRead"].([]any)
+	denied = append([]any{}, denied...)
+	deny, _ := optionFS["deny"].([]any)
+	for _, entry := range deny {
+		switch e := entry.(type) {
+		case string:
+			denied = append(denied, e)
+		case map[string]any:
+			if _, ok := e["access"]; ok {
+				continue
+			}
+			switch path := e["path"].(type) {
+			case string:
+				denied = append(denied, path)
+			case []any:
+				denied = append(denied, path...)
+			}
+		}
+	}
+	return denied
+}
+
 // mergeSandboxSettings merges sandbox over base, the sandbox block of the
 // settings (anything but a JSON object counts as empty), and returns the
 // merged block. base may be changed; sandbox is not.
@@ -1227,10 +1297,13 @@ var sandboxNetworkBypasses = []string{"httpProxyPort", "socksProxyPort", "trustG
 // A key sandbox sets replaces the value from base and keys it leaves out
 // keep it; nested objects merge key by key, except those in
 // sandboxReplacedWhole, and the lists in sandboxCombinedLists are combined.
-// Values from base are then dropped where they would undo the option:
-// filesystem.disabled: true, when sandbox sets Filesystem, a credentials
-// file entry, the "standard" credentials preset or Default "deny" but not
-// Filesystem.Disabled; default and filesystem.default "allow", in the same
+// The deprecated keys are first translated; see sandboxRenamedKeys. Values
+// from base are dropped where they would undo the option: the keys of a
+// sandboxAllowGroups group the option sets a key of; filesystem.disabled:
+// true, when sandbox sets Filesystem, a credentials file entry, the
+// "standard" credentials preset or limits "all" (or Default "deny") but not
+// Filesystem.Disabled; limits "network", in the same case unless sandbox
+// sets limits; default and filesystem.default "allow", in the same
 // case unless sandbox chooses "allow" itself (Filesystem.Default, else
 // Default), with default kept when sandbox sets Default; and
 // network.httpProxyPort, network.socksProxyPort or network.trustGitOverSsh,
@@ -1239,9 +1312,10 @@ var sandboxNetworkBypasses = []string{"httpProxyPort", "socksProxyPort", "trustG
 // since traffic through the settings' own proxy, or git over SSH, would
 // skip those lists. A filesystem.allowRead entry
 // from base is also dropped when it would re-open a path in sandbox's
-// Filesystem.DenyRead, unless sandbox sets Filesystem.AllowRead; see
-// allowReadOutsideDenied. Port of Python SDK v0.2.191 and TypeScript SDK
-// v0.3.341, v0.3.346 and v0.3.352.
+// Filesystem.DenyRead or Filesystem.Deny (entries without access), unless
+// sandbox sets Filesystem.AllowRead; see allowReadOutsideDenied. Port of
+// Python SDK v0.2.191 and TypeScript SDK v0.3.341, v0.3.346, v0.3.352 and
+// v0.3.353.
 func mergeSandboxSettings(base any, sandbox *SandboxSettings) (map[string]any, error) {
 	data, err := json.Marshal(sandbox)
 	if err != nil {
@@ -1252,6 +1326,10 @@ func mergeSandboxSettings(base any, sandbox *SandboxSettings) (map[string]any, e
 		return nil, err
 	}
 	option, _ = withoutNulls(option).(map[string]any)
+	sandboxRenamedKeys(option)
+	if b, ok := base.(map[string]any); ok {
+		base = withoutSandboxAllowGroups(b, option)
+	}
 	merged := mergeSandboxBlock(base, option, "")
 
 	optionFS, setsFS := option["filesystem"].(map[string]any)
@@ -1260,10 +1338,15 @@ func mergeSandboxSettings(base any, sandbox *SandboxSettings) (map[string]any, e
 	// Entries with mode "mask" count too: Claude Code denies reads instead
 	// where it can't mask the path, such as a directory or a glob.
 	configuresFS := setsFS || len(files) > 0 || credentials["preset"] == string(SandboxCredentialsPresetStandard) ||
-		option["default"] == string(SandboxDefaultDeny)
+		option["limits"] == string(SandboxLimitsAll) || option["default"] == string(SandboxDefaultDeny)
 	_, setsDisabled := optionFS["disabled"]
 	if mergedFS, ok := merged["filesystem"].(map[string]any); ok && configuresFS && !setsDisabled && mergedFS["disabled"] == true {
 		delete(mergedFS, "disabled")
+	}
+	// Limits "network" from base would open the files the option closes,
+	// unless the option sets limits itself.
+	if _, setsLimits := option["limits"]; configuresFS && !setsLimits && merged["limits"] == string(SandboxLimitsNetwork) {
+		delete(merged, "limits")
 	}
 	// An "allow" default from base would open what the option closes,
 	// unless the option chooses "allow" itself.
@@ -1282,7 +1365,7 @@ func mergeSandboxSettings(base any, sandbox *SandboxSettings) (map[string]any, e
 
 	if mergedFS, ok := merged["filesystem"].(map[string]any); ok {
 		_, setsAllowRead := optionFS["allowRead"]
-		denyRead, _ := optionFS["denyRead"].([]any)
+		denyRead := sandboxDeniedReadPaths(optionFS)
 		if allowRead, ok := mergedFS["allowRead"].([]any); ok && !setsAllowRead && len(denyRead) > 0 {
 			mergedFS["allowRead"] = allowReadOutsideDenied(allowRead, denyRead)
 		}
@@ -1294,7 +1377,7 @@ func mergeSandboxSettings(base any, sandbox *SandboxSettings) (map[string]any, e
 	_, setsAllowed := optionNet["allowedDomains"]
 	setsRequestRule := false
 	for key := range optionNet {
-		if strings.HasSuffix(key, "Read") || strings.HasSuffix(key, "Write") {
+		if key == "allow" || key == "ask" || key == "deny" || strings.HasSuffix(key, "Read") || strings.HasSuffix(key, "Write") {
 			setsRequestRule = true
 			break
 		}
@@ -1384,6 +1467,45 @@ func pathAtOrInside(path, dir string) bool {
 		return false
 	}
 	return rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) && !filepath.IsAbs(rel)
+}
+
+// withoutSandboxAllowGroups returns base without the keys of each
+// sandboxAllowGroups group that option sets a key of. Maps from base are
+// copied, not changed.
+func withoutSandboxAllowGroups(base, option map[string]any) map[string]any {
+	out, copied := base, false
+	for _, group := range sandboxAllowGroups {
+		baseSection, ok := base[group.section].(map[string]any)
+		if !ok {
+			continue
+		}
+		optionSection, _ := option[group.section].(map[string]any)
+		setsAny := false
+		for _, key := range group.keys {
+			if _, ok := optionSection[key]; ok {
+				setsAny = true
+			}
+		}
+		if !setsAny {
+			continue
+		}
+		section := make(map[string]any, len(baseSection))
+		for k, v := range baseSection {
+			section[k] = v
+		}
+		for _, key := range group.keys {
+			delete(section, key)
+		}
+		if !copied {
+			out = make(map[string]any, len(base))
+			for k, v := range base {
+				out[k] = v
+			}
+			copied = true
+		}
+		out[group.section] = section
+	}
+	return out
 }
 
 // mergeSandboxBlock merges option over base at the dotted path; see

@@ -428,25 +428,38 @@ const (
 // SandboxDefault is what the sandbox does with whatever no list names. See
 // [SandboxSettings.Default], [SandboxFilesystemConfig.Default] and
 // [SandboxNetworkConfig.Default]. Port of TypeScript SDK v0.3.352.
+//
+// Deprecated: Claude Code v2.1.353 renamed these keys to limits; use
+// [SandboxLimits] instead.
 type SandboxDefault string
 
 const (
 	// SandboxDefaultAllow leaves what no list names open.
+	//
+	// Deprecated: use SandboxLimitsNetwork instead.
 	SandboxDefaultAllow SandboxDefault = "allow"
 	// SandboxDefaultDeny closes what no list names.
+	//
+	// Deprecated: use SandboxLimitsAll instead.
 	SandboxDefaultDeny SandboxDefault = "deny"
 )
 
 // SandboxNetworkAppliesTo selects what the sandbox's network rules hold. See
 // [SandboxNetworkConfig.AppliesTo]. Port of TypeScript SDK v0.3.352.
+//
+// Deprecated: use [SandboxNetworkCovers] instead.
 type SandboxNetworkAppliesTo string
 
 const (
 	// SandboxNetworkAppliesToCommands holds sandboxed commands only, Claude
 	// Code's default.
+	//
+	// Deprecated: use SandboxNetworkCoversCommands instead.
 	SandboxNetworkAppliesToCommands SandboxNetworkAppliesTo = "commands"
 	// SandboxNetworkAppliesToEverything also holds WebFetch, Claude in
 	// Chrome, language servers and plugin programs (macOS only).
+	//
+	// Deprecated: use SandboxNetworkCoversEverything instead.
 	SandboxNetworkAppliesToEverything SandboxNetworkAppliesTo = "everything"
 )
 
@@ -456,7 +469,25 @@ type SandboxNetworkConfig struct {
 	// never allowed by default. Needed beside SandboxSettings.Default
 	// SandboxDefaultAllow. Claude Code ignores any other value. Port of
 	// TypeScript SDK v0.3.352.
+	//
+	// Deprecated: Claude Code v2.1.353 ignores network.default; use
+	// SandboxSettings.Limits instead. It is still sent, for Claude Code
+	// v2.1.352.
 	Default SandboxDefault `json:"default,omitempty"`
+	// Covers (macOS only) selects what the network rules hold.
+	// SandboxNetworkCoversEverything turns the sandbox on unless Enabled
+	// is false, and holds sandboxed commands, WebFetch, Claude in Chrome,
+	// language servers and plugin programs to AllowedDomains; hook
+	// commands, MCP servers and sign-in helpers are not held. Anything else
+	// is refused at once, and you are asked on a prompt that does not
+	// block; a yes has Claude try again. Computer use is off. Cloud
+	// sessions and Claude Desktop's own tools are not held. A program has
+	// to use the proxy in HTTPS_PROXY (Node 22.21 or later, or 24.5 or
+	// later). Takes effect at the next start. Only honored from managed,
+	// --settings or user settings. Empty leaves Claude Code's default,
+	// SandboxNetworkCoversCommands. Claude Code v2.1.352 reads AppliesTo
+	// instead. Port of TypeScript SDK v0.3.353.
+	Covers SandboxNetworkCovers `json:"covers,omitempty"`
 	// AppliesTo (macOS only) selects what the network rules hold.
 	// SandboxNetworkAppliesToEverything turns the sandbox on unless Enabled
 	// is false, and holds sandboxed commands, WebFetch, Claude in Chrome,
@@ -469,6 +500,11 @@ type SandboxNetworkConfig struct {
 	// later). Takes effect at the next start. Only honored from managed,
 	// --settings or user settings. Empty leaves Claude Code's default,
 	// SandboxNetworkAppliesToCommands. Port of TypeScript SDK v0.3.352.
+	//
+	// Deprecated: Claude Code v2.1.353 renamed network.appliesTo to
+	// network.covers; use Covers instead. When Covers is empty, AppliesTo
+	// is also sent as covers. It is still sent as appliesTo, for Claude
+	// Code v2.1.352.
 	AppliesTo SandboxNetworkAppliesTo `json:"appliesTo,omitempty"`
 	// AllowUnixSockets (macOS only) lists Unix socket paths to allow; it is
 	// ignored on Linux. Where the sandbox limits only the network, the path
@@ -494,6 +530,39 @@ type SandboxNetworkConfig struct {
 	AllowedDomains []string `json:"allowedDomains,omitempty"`
 	// DeniedDomains blocks outbound connections to the listed hostnames.
 	DeniedDomains []string `json:"deniedDomains,omitempty"`
+	// Allow lists where sandboxed commands may make requests without a
+	// prompt: reads and writes, or with Access SandboxAccessRead only reads.
+	// Other requests to a domain named here are asked about, whatever
+	// AllowedDomains says. It opens nothing on this computer. A deny beats
+	// an ask, and an ask beats an allow. The request rules (Allow, Ask and
+	// Deny) work only on macOS; on other platforms Claude Code ignores
+	// them, except a Deny of a whole domain, so use AllowedDomains there.
+	// They need TLSTerminate from the start of the session: a site that a
+	// rule has to look into is refused without it. A connection to such a
+	// site that can't be read, such as SSH, is asked about, or refused
+	// where a deny rule names the site; for git, see TrustGitOverSsh.
+	// Values from project settings are ignored for Allow, and with
+	// AllowManagedDomainsOnly only managed settings supply it. A rule
+	// Claude Code can't read opens nothing. Replaces AllowRead and
+	// AllowWrite. Port of TypeScript SDK v0.3.353.
+	Allow []SandboxNetworkAllowRule `json:"allow,omitempty"`
+	// Ask lists what is refused until you allow it on a prompt: reads and
+	// writes, or with Access SandboxAccessWrite only writes. With
+	// StrictAllowlist or AllowManagedDomainsOnly, or where nobody can be
+	// asked, it stays refused. On macOS, the rules in a
+	// .claude/settings.json that sets network.covers to "everything" count
+	// only while it or another source with that value is in effect, and
+	// under another source they hold commands only if HTTPS inspection is
+	// set or the session started with it; one on a whole domain always
+	// counts. Merged from all settings sources. A rule Claude Code can't
+	// read holds the whole site, and a yes to it lasts one request.
+	// Replaces AskRead and AskWrite. Port of TypeScript SDK v0.3.353.
+	Ask []SandboxNetworkRequestRule `json:"ask,omitempty"`
+	// Deny lists what is always refused: reads and writes, or with Access
+	// SandboxAccessWrite only writes. A domain alone is the same as one in
+	// DeniedDomains. Merged from all settings sources. Replaces DenyRead and
+	// DenyWrite. Port of TypeScript SDK v0.3.353.
+	Deny []SandboxNetworkRequestRule `json:"deny,omitempty"`
 	// AllowRead lists where sandboxed commands may read without a prompt.
 	// A read is a GET or HEAD request with no body, and anything else is a
 	// write. Other requests to a host named here are asked about, whatever
@@ -507,23 +576,43 @@ type SandboxNetworkConfig struct {
 	// project settings are ignored for AllowRead and AllowWrite, and with
 	// AllowManagedDomainsOnly only managed settings supply them. Port of
 	// TypeScript SDK v0.3.352.
+	//
+	// Deprecated: Claude Code v2.1.353 ignores network.allowRead; use
+	// Allow with Access SandboxAccessRead instead, where a pattern such as
+	// "example.com/api/**" becomes Domain "example.com" and Path "/api/**".
+	// It is still sent, for Claude Code v2.1.352.
 	AllowRead []SandboxNetworkRule `json:"allowRead,omitempty"`
 	// AllowWrite lists where sandboxed commands may read and write without
 	// a prompt, as AllowRead does. Port of TypeScript SDK v0.3.352.
+	//
+	// Deprecated: Claude Code v2.1.353 ignores network.allowWrite; use
+	// Allow instead. It is still sent, for Claude Code v2.1.352.
 	AllowWrite []SandboxNetworkRule `json:"allowWrite,omitempty"`
 	// AskRead lists where reads and writes are refused until you allow them
 	// on a prompt. With StrictAllowlist or AllowManagedDomainsOnly, or
 	// where nobody can be asked, they stay refused. Merged from all
 	// settings sources. Port of TypeScript SDK v0.3.352.
+	//
+	// Deprecated: Claude Code v2.1.353 ignores network.askRead; use
+	// Ask instead. It is still sent, for Claude Code v2.1.352.
 	AskRead []SandboxNetworkRestrictionRule `json:"askRead,omitempty"`
 	// AskWrite lists where writes are refused until you allow them on a
 	// prompt, as AskRead does. Port of TypeScript SDK v0.3.352.
+	//
+	// Deprecated: Claude Code v2.1.353 ignores network.askWrite; use
+	// Ask with Access SandboxAccessWrite instead. It is still sent, for Claude Code v2.1.352.
 	AskWrite []SandboxNetworkRestrictionRule `json:"askWrite,omitempty"`
 	// DenyRead lists where reads and writes are always refused. Merged from
 	// all settings sources. Port of TypeScript SDK v0.3.352.
+	//
+	// Deprecated: Claude Code v2.1.353 ignores network.denyRead; use
+	// Deny instead. It is still sent, for Claude Code v2.1.352.
 	DenyRead []SandboxNetworkRestrictionRule `json:"denyRead,omitempty"`
 	// DenyWrite lists where writes are always refused. Merged from all
 	// settings sources. Port of TypeScript SDK v0.3.352.
+	//
+	// Deprecated: Claude Code v2.1.353 ignores network.denyWrite; use
+	// Deny with Access SandboxAccessWrite instead. It is still sent, for Claude Code v2.1.352.
 	DenyWrite []SandboxNetworkRestrictionRule `json:"denyWrite,omitempty"`
 	// TrustGitOverSsh (macOS only) lists git hosts, each an exact host and
 	// port such as "github.com:22", where the network rules judge git over
@@ -670,7 +759,20 @@ type SandboxFilesystemConfig struct {
 	// where --settings sets enabled without it. SandboxDefaultAllow is read
 	// from the same settings as for SandboxSettings.Default. Port of
 	// TypeScript SDK v0.3.352.
+	//
+	// Deprecated: Claude Code v2.1.353 renamed filesystem.default to
+	// limits; use SandboxSettings.Limits instead. When Limits is empty, it
+	// is also sent as limits, as SandboxSettings.Default says. It is still
+	// sent as filesystem.default, for Claude Code v2.1.352.
 	Default SandboxDefault `json:"default,omitempty"`
+	// Allow lists paths sandboxed commands may write, as AllowWrite does.
+	// Port of TypeScript SDK v0.3.353.
+	Allow []SandboxFilesystemAllowRule `json:"allow,omitempty"`
+	// Deny lists paths sandboxed commands may neither read nor write, as
+	// DenyRead and DenyWrite together do, or with Access SandboxAccessWrite
+	// only may not write, as DenyWrite does. Merged from all settings
+	// sources. Port of TypeScript SDK v0.3.353.
+	Deny []SandboxFilesystemDenyRule `json:"deny,omitempty"`
 }
 
 // SandboxCredentialFileEntry declares a single file or directory path to
@@ -852,7 +954,19 @@ type SandboxSettings struct {
 	// --settings if that sets it, else from user settings.
 	// SandboxDefaultDeny in any other settings keeps files closed. Port of
 	// TypeScript SDK v0.3.352.
+	//
+	// Deprecated: Claude Code v2.1.353 renamed default to limits; use Limits
+	// instead. When Limits is empty, Filesystem.Default, else Default, is
+	// also sent as limits: SandboxDefaultDeny as SandboxLimitsAll and
+	// SandboxDefaultAllow as SandboxLimitsNetwork. It is still sent as
+	// default, for Claude Code v2.1.352.
 	Default SandboxDefault `json:"default,omitempty"`
+	// Limits is what the sandbox limits. SandboxLimitsAll, Claude Code's
+	// default, is the full sandbox. SandboxLimitsNetwork limits only the
+	// network: sandboxed commands are held to what could reach the
+	// network, and files are open. Claude Code v2.1.352 reads Default
+	// instead. Port of TypeScript SDK v0.3.353.
+	Limits SandboxLimits `json:"limits,omitempty"`
 	// AutoAllowBashIfSandboxed (macOS and Linux/WSL only) approves a Bash
 	// command that will run inside the sandbox without a permission prompt,
 	// unless a deny rule, a command-specific ask rule or a safety check stops
@@ -1304,28 +1418,37 @@ type Options struct {
 	//
 	// When Settings also has a sandbox block, Sandbox is merged over it key
 	// by key: a key Sandbox sets replaces the value from Settings, and keys
-	// it leaves out keep it. The lists filesystem.denyRead,
-	// filesystem.denyWrite, network.deniedDomains, network.askRead,
-	// network.askWrite, network.denyRead, network.denyWrite,
-	// credentials.files and credentials.envVars are combined instead, and ripgrep and
-	// network.tlsTerminate are replaced whole. Values from Settings are
-	// dropped where they would undo this option: filesystem.disabled: true,
-	// when Sandbox sets Filesystem, a credentials file entry, the
-	// "standard" credentials preset or Default SandboxDefaultDeny but not
-	// Filesystem.Disabled; default and filesystem.default "allow", in the
-	// same case unless Sandbox chooses SandboxDefaultAllow itself
+	// it leaves out keep it. The lists filesystem.deny,
+	// filesystem.denyRead, filesystem.denyWrite, network.deniedDomains,
+	// network.ask, network.deny, credentials.files and credentials.envVars
+	// (and the deprecated network.askRead, network.askWrite,
+	// network.denyRead and network.denyWrite) are combined instead, and
+	// ripgrep and network.tlsTerminate are replaced whole. Values from
+	// Settings are dropped where they would undo this option:
+	// network.allow and network.allowedDomains, when Sandbox sets
+	// Network.Allow or Network.AllowedDomains, and filesystem.allow and
+	// filesystem.allowWrite, when Sandbox sets Filesystem.Allow or
+	// Filesystem.AllowWrite (TypeScript SDK v0.3.353);
+	// filesystem.disabled: true, when Sandbox sets Filesystem, a
+	// credentials file entry, the "standard" credentials preset or Limits
+	// SandboxLimitsAll but not Filesystem.Disabled; limits "network", in
+	// the same case unless Sandbox sets Limits (TypeScript SDK v0.3.353);
+	// the deprecated default and filesystem.default "allow", in the same
+	// case unless Sandbox chooses SandboxDefaultAllow itself
 	// (Filesystem.Default, else Default), with default kept when Sandbox
 	// sets Default (TypeScript SDK v0.3.352);
 	// network.httpProxyPort, network.socksProxyPort or
 	// network.trustGitOverSsh, when Sandbox sets Network.AllowedDomains,
-	// Network.DeniedDomains, a network request rule (Network.AllowRead,
-	// AllowWrite, AskRead, AskWrite, DenyRead or DenyWrite) or
-	// Network.StrictAllowlist true but not that key (TypeScript SDK
-	// v0.3.352); and a
+	// Network.DeniedDomains, a network request rule (Network.Allow, Ask or
+	// Deny, or a deprecated one) or Network.StrictAllowlist true but not
+	// that key (TypeScript SDK v0.3.352 and v0.3.353); and a
 	// filesystem.allowRead entry at or inside a path in
-	// Filesystem.DenyRead, when Sandbox sets no Filesystem.AllowRead (an
-	// empty one counts as unset). To keep such a path readable, list it in
-	// Filesystem.AllowRead. An entry that is not an absolute path is
+	// Filesystem.DenyRead, or in a Filesystem.Deny entry without Access,
+	// when Sandbox sets no Filesystem.AllowRead (an empty one counts as
+	// unset). To keep such a path readable, list it in
+	// Filesystem.AllowRead. The deprecated Default and Filesystem.Default
+	// are also sent as limits, and Network.AppliesTo as network.covers,
+	// where Limits or Network.Covers is empty (TypeScript SDK v0.3.353). An entry that is not an absolute path is
 	// dropped too. A wildcard entry is judged by the folder before the
 	// wildcard, and is also dropped when that folder contains a denied path,
 	// even one the wildcard cannot match; a trailing "/**" only names the
