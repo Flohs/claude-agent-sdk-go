@@ -318,7 +318,10 @@ type AssistantMessage struct {
 	// Always contains UserMessageUUID when either is populated; at most 64
 	// entries. Present exactly when UserMessageUUID is, on the same frame;
 	// nil from older CLIs (fall back to UserMessageUUID). Port of
-	// TypeScript SDK v0.3.259.
+	// TypeScript SDK v0.3.259. One exception: over Remote Control, the
+	// answer to a slash command sent while a turn is still running carries
+	// this list without UserMessageUUID, holding only the command message's
+	// uuid, which the turn did not consume (TypeScript SDK v0.3.353).
 	UserMessageUUIDs []string `json:"user_message_uuids,omitempty"`
 	// ResumeReason explains why this frame's turn is the automatic re-run of
 	// a turn a worker restart interrupted: the host's

@@ -9,6 +9,7 @@
 ### Changed
 
 - `SandboxSettings.Default`, `SandboxFilesystemConfig.Default`, `SandboxNetworkConfig.Default`, `AppliesTo`, `AllowRead`, `AllowWrite`, `AskRead`, `AskWrite`, `DenyRead` and `DenyWrite`, with `SandboxDefault`, `SandboxNetworkAppliesTo`, `SandboxNetworkRule`, `SandboxNetworkRestrictionRule`, `SandboxNetworkRuleException`, `SandboxPlatform` and their constants, are deprecated: Claude Code v2.1.353 renamed those keys and ignores the old ones. They are still sent, for Claude Code v2.1.352. Where the new field is empty, `Filesystem.Default`, else `Default`, is also sent as `limits` (`"deny"` as `"all"`, `"allow"` as `"network"`), and `Network.AppliesTo` as `network.covers`. The deprecated request rules are not translated, since their patterns join the host and the path: move them to `Allow`, `Ask` and `Deny`. Port of TypeScript SDK v0.3.353 (found by diffing the npm `sdk.d.ts` and `sdk.mjs` for v0.3.352 → v0.3.353); Python SDK v0.2.200 has no equivalent. ([#1025](https://github.com/Flohs/claude-agent-sdk-go/issues/1025))
+- `AssistantMessage.UserMessageUUIDs` now documents that over Remote Control, the answer to a slash command sent while a turn is still running carries the list without `UserMessageUUID`, holding only the command message's uuid, which the turn did not consume. Documentation only. Port of TypeScript SDK v0.3.353 (found by diffing the npm `sdk.d.ts` for v0.3.352 → v0.3.353); Python SDK v0.2.200 has no equivalent. ([#1027](https://github.com/Flohs/claude-agent-sdk-go/issues/1027))
 
 ## [4.22.0] - 2026-12-18
 
