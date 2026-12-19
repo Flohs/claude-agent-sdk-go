@@ -7,6 +7,10 @@ import (
 
 // SandboxPlatform names a platform a sandbox network rule applies on. See
 // [SandboxNetworkRule.Platforms]. Port of TypeScript SDK v0.3.352.
+//
+// Deprecated: Claude Code v2.1.353 dropped platforms from the network
+// rules, which work only on macOS; [SandboxNetworkAllowRule] and
+// [SandboxNetworkRequestRule] have none.
 type SandboxPlatform string
 
 const (
@@ -21,7 +25,7 @@ const (
 )
 
 // SandboxNetworkYesLasts is how long a yes to a network ask rule lasts. See
-// [SandboxNetworkRestrictionRule.YesLasts]. Port of TypeScript SDK v0.3.352.
+// [SandboxNetworkRequestRule.YesLasts]. Port of TypeScript SDK v0.3.352.
 type SandboxNetworkYesLasts string
 
 const (
@@ -39,6 +43,9 @@ const (
 // a glob in an allow list matches exactly. The path is read decoded, in any
 // letter case and without the query. A rule with one pattern and nothing
 // else is sent as that pattern alone. Port of TypeScript SDK v0.3.352.
+//
+// Deprecated: Claude Code v2.1.353 ignores the lists that take it; use
+// [SandboxNetworkAllowRule] in [SandboxNetworkConfig.Allow] instead.
 type SandboxNetworkRule struct {
 	// Path is one pattern or several. It must not be empty.
 	Path []string `json:"path"`
@@ -83,6 +90,10 @@ func (r *SandboxNetworkRule) UnmarshalJSON(data []byte) error {
 // entry covers what is under it, but a glob in Unless matches exactly. A
 // rule with one pattern and nothing else is sent as that pattern alone.
 // Port of TypeScript SDK v0.3.352.
+//
+// Deprecated: Claude Code v2.1.353 ignores the lists that take it; use
+// [SandboxNetworkRequestRule] in [SandboxNetworkConfig.Ask] or
+// [SandboxNetworkConfig.Deny] instead.
 type SandboxNetworkRestrictionRule struct {
 	// Path is one pattern or several. It must not be empty.
 	Path []string `json:"path"`
@@ -140,6 +151,8 @@ func (r *SandboxNetworkRestrictionRule) UnmarshalJSON(data []byte) error {
 // [SandboxNetworkRestrictionRule.Unless]: requests the rule leaves alone. An
 // exception with one pattern and nothing else is sent as that pattern
 // alone. Port of TypeScript SDK v0.3.352.
+//
+// Deprecated: use [SandboxNetworkRequestException] instead.
 type SandboxNetworkRuleException struct {
 	// Path is one pattern or several. Nil leaves the path unchecked.
 	Path []string `json:"path,omitempty"`

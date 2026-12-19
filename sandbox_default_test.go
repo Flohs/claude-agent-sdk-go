@@ -71,6 +71,7 @@ func TestMergeSandboxSettings_Default(t *testing.T) {
 			sandbox: &SandboxSettings{Default: SandboxDefaultDeny},
 			want: map[string]any{
 				"default":    "deny",
+				"limits":     "all",
 				"filesystem": map[string]any{},
 			},
 		},
@@ -80,6 +81,7 @@ func TestMergeSandboxSettings_Default(t *testing.T) {
 			sandbox: &SandboxSettings{Filesystem: &SandboxFilesystemConfig{Default: SandboxDefaultAllow}},
 			want: map[string]any{
 				"default":    "allow",
+				"limits":     "network",
 				"filesystem": map[string]any{"default": "allow"},
 			},
 		},
@@ -89,6 +91,7 @@ func TestMergeSandboxSettings_Default(t *testing.T) {
 			sandbox: &SandboxSettings{Default: SandboxDefaultAllow, Filesystem: &SandboxFilesystemConfig{}},
 			want: map[string]any{
 				"default":    "allow",
+				"limits":     "network",
 				"filesystem": map[string]any{"default": "allow"},
 			},
 		},
@@ -101,6 +104,7 @@ func TestMergeSandboxSettings_Default(t *testing.T) {
 			},
 			want: map[string]any{
 				"default":    "allow",
+				"limits":     "all",
 				"filesystem": map[string]any{"default": "deny"},
 			},
 		},
