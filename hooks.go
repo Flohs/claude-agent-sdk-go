@@ -359,7 +359,8 @@ type StopHookInput struct {
 	StopHookActive bool `json:"stop_hook_active"`
 	// LastAssistantMessage is the text content of the last assistant message
 	// before stopping, avoiding the need to read and parse the transcript
-	// file.
+	// file. With Options.OutputFormat and a main agent whose tools list
+	// omits StructuredOutput, its first line can be the JSON answer.
 	LastAssistantMessage string `json:"last_assistant_message,omitempty"`
 	// BackgroundTasks lists in-flight background work (running/pending +
 	// backgrounded) registered in this session, letting hooks distinguish

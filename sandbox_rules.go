@@ -13,7 +13,8 @@ const (
 	// Claude Code's default.
 	SandboxLimitsAll SandboxLimits = "all"
 	// SandboxLimitsNetwork limits only the network: sandboxed commands are
-	// held to what could reach the network, and files are open.
+	// held to what could reach the network, and files are open, except
+	// for Claude Code's own folders and the paths deny rules name.
 	SandboxLimitsNetwork SandboxLimits = "network"
 )
 
