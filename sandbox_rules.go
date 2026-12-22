@@ -284,3 +284,59 @@ func (r *SandboxFilesystemDenyRule) UnmarshalJSON(data []byte) error {
 	*r = SandboxFilesystemDenyRule{Path: aux.Path, Access: aux.Access}
 	return nil
 }
+
+// SandboxFilesystemYesLasts is how long a yes to a filesystem ask rule
+// lasts. See [SandboxFilesystemAskRule.YesLasts]. Port of TypeScript SDK
+// v0.3.354.
+type SandboxFilesystemYesLasts string
+
+const (
+	// SandboxFilesystemYesLastsSession makes a yes never saved, and
+	// covering the rest of the session.
+	SandboxFilesystemYesLastsSession SandboxFilesystemYesLasts = "session"
+)
+
+// SandboxFilesystemAskRule is an entry of [SandboxFilesystemConfig.Ask]:
+// paths that stay closed to sandboxed commands until you allow them on a
+// prompt. A rule with one path and nothing else is sent as that path
+// alone. Port of TypeScript SDK v0.3.354.
+type SandboxFilesystemAskRule struct {
+	// Path is one path or several, written as in
+	// [SandboxFilesystemDenyRule.Path]. It must not be empty.
+	Path []string `json:"path"`
+	// Access, when SandboxAccessWrite, holds writes only. Empty holds reads
+	// and writes. Claude Code takes no other value here.
+	Access SandboxAccess `json:"access,omitempty"`
+	// Reason is why, for the prompt. It is not shown from a project's
+	// settings.
+	Reason string `json:"reason,omitempty"`
+	// YesLasts, when SandboxFilesystemYesLastsSession, makes a yes never
+	// saved, and covering this session.
+	YesLasts SandboxFilesystemYesLasts `json:"yesLasts,omitempty"`
+}
+
+// MarshalJSON sends a rule with one path and nothing else as that path
+// alone.
+func (r SandboxFilesystemAskRule) MarshalJSON() ([]byte, error) {
+	if len(r.Path) == 1 && r.Access == "" && r.Reason == "" && r.YesLasts == "" {
+		return json.Marshal(r.Path[0])
+	}
+	type plain SandboxFilesystemAskRule
+	return json.Marshal(plain(r))
+}
+
+// UnmarshalJSON accepts a path alone or a rule object whose path is one
+// path or several.
+func (r *SandboxFilesystemAskRule) UnmarshalJSON(data []byte) error {
+	var aux struct {
+		Path     sandboxPatterns           `json:"path"`
+		Access   SandboxAccess             `json:"access"`
+		Reason   string                    `json:"reason"`
+		YesLasts SandboxFilesystemYesLasts `json:"yesLasts"`
+	}
+	if err := unmarshalSandboxRule(data, &aux.Path, &aux); err != nil {
+		return err
+	}
+	*r = SandboxFilesystemAskRule{Path: aux.Path, Access: aux.Access, Reason: aux.Reason, YesLasts: aux.YesLasts}
+	return nil
+}

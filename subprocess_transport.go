@@ -1194,6 +1194,7 @@ func (t *SubprocessTransport) mergesSettings() bool {
 // excludedCommands or an ignoreViolations entry would allow, exempt or hide
 // more than the option chose. Port of Python SDK v0.2.191.
 var sandboxCombinedLists = map[string]bool{
+	"filesystem.ask":        true,
 	"filesystem.deny":       true,
 	"filesystem.denyRead":   true,
 	"filesystem.denyWrite":  true,
@@ -1265,13 +1266,15 @@ func sandboxRenamedKeys(option map[string]any) {
 	}
 }
 
-// sandboxDeniedReadPaths returns the paths the option denies reading:
-// filesystem.denyRead, and the filesystem.deny entries without access.
+// sandboxDeniedReadPaths returns the paths the option closes to reading:
+// filesystem.denyRead, and the filesystem.deny and filesystem.ask entries
+// without access.
 func sandboxDeniedReadPaths(optionFS map[string]any) []any {
 	denied, _ := optionFS["denyRead"].([]any)
 	denied = append([]any{}, denied...)
 	deny, _ := optionFS["deny"].([]any)
-	for _, entry := range deny {
+	ask, _ := optionFS["ask"].([]any)
+	for _, entry := range append(append([]any{}, deny...), ask...) {
 		switch e := entry.(type) {
 		case string:
 			denied = append(denied, e)
@@ -1312,10 +1315,11 @@ func sandboxDeniedReadPaths(optionFS map[string]any) []any {
 // since traffic through the settings' own proxy, or git over SSH, would
 // skip those lists. A filesystem.allowRead entry
 // from base is also dropped when it would re-open a path in sandbox's
-// Filesystem.DenyRead or Filesystem.Deny (entries without access), unless
+// Filesystem.DenyRead, Filesystem.Deny or Filesystem.Ask (entries without
+// access), unless
 // sandbox sets Filesystem.AllowRead; see allowReadOutsideDenied. Port of
-// Python SDK v0.2.191 and TypeScript SDK v0.3.341, v0.3.346, v0.3.352 and
-// v0.3.353.
+// Python SDK v0.2.191 and TypeScript SDK v0.3.341, v0.3.346, v0.3.352,
+// v0.3.353 and v0.3.354.
 func mergeSandboxSettings(base any, sandbox *SandboxSettings) (map[string]any, error) {
 	data, err := json.Marshal(sandbox)
 	if err != nil {
