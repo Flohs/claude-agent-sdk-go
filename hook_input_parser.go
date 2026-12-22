@@ -81,8 +81,8 @@ func ParseHookInput(input HookInput) (TypedHookInput, error) {
 			AgentTranscriptPath:  stringField(input, "agent_transcript_path"),
 			AgentType:            stringField(input, "agent_type"),
 			LastAssistantMessage: stringField(input, "last_assistant_message"),
-			BackgroundTasks:      parseBackgroundTaskSummaries(input, "background_tasks"),
-			SessionCrons:         parseSessionCronSummaries(input, "session_crons"),
+			BackgroundTasks:      slicePointer(parseBackgroundTaskSummaries(input, "background_tasks")),
+			SessionCrons:         slicePointer(parseSessionCronSummaries(input, "session_crons")),
 		}, nil
 
 	case HookEventSubagentStart:
@@ -500,4 +500,12 @@ func parseSessionCronSummaries(m map[string]any, key string) []SessionCronSummar
 		})
 	}
 	return result
+}
+
+// slicePointer returns a pointer to s, or nil when s is nil.
+func slicePointer[T any](s []T) *[]T {
+	if s == nil {
+		return nil
+	}
+	return &s
 }
