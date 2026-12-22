@@ -976,8 +976,10 @@ type SandboxSettings struct {
 	// Limits is what the sandbox limits. SandboxLimitsAll, Claude Code's
 	// default, is the full sandbox. SandboxLimitsNetwork limits only the
 	// network: sandboxed commands are held to what could reach the
-	// network, and files are open. Claude Code v2.1.352 reads Default
-	// instead. Port of TypeScript SDK v0.3.353.
+	// network, and files are open, except for Claude Code's native install,
+	// configuration and private folders, Filesystem.DenyRead, DenyWrite and
+	// Deny, and Read and Edit deny rules. Claude Code v2.1.352 reads
+	// Default instead. Port of TypeScript SDK v0.3.353 and v0.3.354.
 	Limits SandboxLimits `json:"limits,omitempty"`
 	// AutoAllowBashIfSandboxed (macOS and Linux/WSL only) approves a Bash
 	// command that will run inside the sandbox without a permission prompt,

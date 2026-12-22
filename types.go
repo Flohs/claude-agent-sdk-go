@@ -603,8 +603,8 @@ type TaskStartedMessage struct {
 	TaskDescription string `json:"task_description,omitempty"`
 	// IsBackgrounded reports whether the task was registered in the
 	// background (true) or in the foreground with the spawning tool call
-	// blocking on it (false). A resumed subagent is always registered in the
-	// background; a later move to the background arrives as a task_updated
+	// blocking on it (false). A resumed subagent is usually registered in
+	// the background; a later move to the background arrives as a task_updated
 	// patch, not a change to this field. Set for local_agent and local_bash
 	// tasks. Port of TypeScript SDK v0.3.238.
 	IsBackgrounded *bool `json:"is_backgrounded,omitempty"`
