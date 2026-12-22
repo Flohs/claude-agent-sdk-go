@@ -773,6 +773,16 @@ type SandboxFilesystemConfig struct {
 	// only may not write, as DenyWrite does. Merged from all settings
 	// sources. Port of TypeScript SDK v0.3.353.
 	Deny []SandboxFilesystemDenyRule `json:"deny,omitempty"`
+	// Ask lists paths that stay closed to sandboxed commands until you
+	// allow them on a prompt, written as in Deny. The prompt comes after a
+	// command failed on the path and its words or its error name it.
+	// Otherwise, on Windows, or where nobody can be asked, the path stays
+	// closed. A yes opens the path for reading and writing, but one to a
+	// project's entry lasts for the session and opens no more than would
+	// be open without the entry. A deny beats an ask, and an ask beats an
+	// allow. Merged from all settings sources. Port of TypeScript SDK
+	// v0.3.354.
+	Ask []SandboxFilesystemAskRule `json:"ask,omitempty"`
 }
 
 // SandboxCredentialFileEntry declares a single file or directory path to

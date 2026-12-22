@@ -37,6 +37,11 @@ func TestSandboxSettings_RenamedKeysJSON(t *testing.T) {
 				{Path: []string{"./vendor"}, Access: SandboxAccessWrite},
 				{Path: []string{"/x", "/y"}},
 			},
+			Ask: []SandboxFilesystemAskRule{
+				{Path: []string{"~/.config/gh"}},
+				{Path: []string{"./db"}, Access: SandboxAccessWrite, Reason: "The test database.", YesLasts: SandboxFilesystemYesLastsSession},
+				{Path: []string{"/p", "/q"}},
+			},
 		},
 	}
 	data, err := json.Marshal(s)
@@ -76,6 +81,11 @@ func TestSandboxSettings_RenamedKeysJSON(t *testing.T) {
 				"~/.ssh",
 				map[string]any{"path": []any{"./vendor"}, "access": "write"},
 				map[string]any{"path": []any{"/x", "/y"}},
+			},
+			"ask": []any{
+				"~/.config/gh",
+				map[string]any{"path": []any{"./db"}, "access": "write", "reason": "The test database.", "yesLasts": "session"},
+				map[string]any{"path": []any{"/p", "/q"}},
 			},
 		},
 	}
@@ -122,6 +132,20 @@ func TestSandboxRules_UnmarshalSingleValues(t *testing.T) {
 	}
 	if want := (SandboxFilesystemDenyRule{Path: []string{"~/.aws"}, Access: SandboxAccessWrite}); !reflect.DeepEqual(deny, want) {
 		t.Errorf("deny: got %#v, want %#v", deny, want)
+	}
+
+	var ask SandboxFilesystemAskRule
+	if err := json.Unmarshal([]byte(`{"path":"~/.kube","yesLasts":"session"}`), &ask); err != nil {
+		t.Fatal(err)
+	}
+	if want := (SandboxFilesystemAskRule{Path: []string{"~/.kube"}, YesLasts: SandboxFilesystemYesLastsSession}); !reflect.DeepEqual(ask, want) {
+		t.Errorf("ask: got %#v, want %#v", ask, want)
+	}
+	if err := json.Unmarshal([]byte(`"~/.netrc"`), &ask); err != nil {
+		t.Fatal(err)
+	}
+	if want := (SandboxFilesystemAskRule{Path: []string{"~/.netrc"}}); !reflect.DeepEqual(ask, want) {
+		t.Errorf("ask alone: got %#v, want %#v", ask, want)
 	}
 
 	var fsAllow SandboxFilesystemAllowRule
@@ -307,6 +331,39 @@ func TestMergeSandboxSettings_RenamedKeys(t *testing.T) {
 					"deny": []any{
 						"/secret",
 						map[string]any{"path": []any{"/secret2", "/other"}},
+						map[string]any{"path": []any{"/ro"}, "access": "write"},
+					},
+				},
+			},
+		},
+		{
+			name: "filesystem ask lists are combined",
+			base: map[string]any{"filesystem": map[string]any{"ask": []any{"/a", map[string]any{"path": "/b", "access": "write"}}}},
+			sandbox: &SandboxSettings{Filesystem: &SandboxFilesystemConfig{
+				Ask: []SandboxFilesystemAskRule{{Path: []string{"/a"}}, {Path: []string{"/c"}}},
+			}},
+			want: map[string]any{
+				"filesystem": map[string]any{"ask": []any{"/a", map[string]any{"path": "/b", "access": "write"}, "/c"}},
+			},
+		},
+		{
+			name: "filesystem ask without access filters the settings' allowRead",
+			base: map[string]any{
+				"filesystem": map[string]any{"allowRead": []any{"/asked/a", "/asked2/b", "/ro/c", "/open"}},
+			},
+			sandbox: &SandboxSettings{Filesystem: &SandboxFilesystemConfig{
+				Ask: []SandboxFilesystemAskRule{
+					{Path: []string{"/asked"}},
+					{Path: []string{"/asked2"}, Reason: "why"},
+					{Path: []string{"/ro"}, Access: SandboxAccessWrite},
+				},
+			}},
+			want: map[string]any{
+				"filesystem": map[string]any{
+					"allowRead": []any{"/ro/c", "/open"},
+					"ask": []any{
+						"/asked",
+						map[string]any{"path": []any{"/asked2"}, "reason": "why"},
 						map[string]any{"path": []any{"/ro"}, "access": "write"},
 					},
 				},
