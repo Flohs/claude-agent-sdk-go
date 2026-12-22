@@ -118,12 +118,21 @@ type SandboxNetworkRequestRule struct {
 	// YesLasts (Ask only) makes a yes never saved, and covering one request
 	// or this session. A yes to a whole address lasts the session.
 	YesLasts SandboxNetworkYesLasts `json:"yesLasts,omitempty"`
+	// YesCovers (Ask only, with Access or Path) is one path or several,
+	// such as "/buckets/*", under which a yes covers every HTTPS request
+	// with the same host and method, with any query. A "*" alone stands for
+	// the one segment asked about, so "/buckets/*" asks once for each
+	// bucket. The longest match counts. It is ignored where a different
+	// rule also asks, and with YesLasts SandboxNetworkYesLastsRequest or
+	// Mutations. Nil covers one URL, query included. Port of TypeScript SDK
+	// v0.3.354.
+	YesCovers []string `json:"yesCovers,omitempty"`
 }
 
 // MarshalJSON sends a rule with one domain and nothing else as that domain
 // alone.
 func (r SandboxNetworkRequestRule) MarshalJSON() ([]byte, error) {
-	if len(r.Domain) == 1 && r.Path == nil && r.When == "" && r.Access == "" && r.Unless == nil && r.Reason == "" && r.YesLasts == "" {
+	if len(r.Domain) == 1 && r.Path == nil && r.When == "" && r.Access == "" && r.Unless == nil && r.Reason == "" && r.YesLasts == "" && r.YesCovers == nil {
 		return json.Marshal(r.Domain[0])
 	}
 	type plain SandboxNetworkRequestRule
@@ -134,25 +143,27 @@ func (r SandboxNetworkRequestRule) MarshalJSON() ([]byte, error) {
 // path are each one value or several.
 func (r *SandboxNetworkRequestRule) UnmarshalJSON(data []byte) error {
 	var aux struct {
-		Domain   sandboxPatterns                  `json:"domain"`
-		Path     sandboxPatterns                  `json:"path"`
-		When     string                           `json:"when"`
-		Access   SandboxAccess                    `json:"access"`
-		Unless   []SandboxNetworkRequestException `json:"unless"`
-		Reason   string                           `json:"reason"`
-		YesLasts SandboxNetworkYesLasts           `json:"yesLasts"`
+		Domain    sandboxPatterns                  `json:"domain"`
+		Path      sandboxPatterns                  `json:"path"`
+		When      string                           `json:"when"`
+		Access    SandboxAccess                    `json:"access"`
+		Unless    []SandboxNetworkRequestException `json:"unless"`
+		Reason    string                           `json:"reason"`
+		YesLasts  SandboxNetworkYesLasts           `json:"yesLasts"`
+		YesCovers sandboxPatterns                  `json:"yesCovers"`
 	}
 	if err := unmarshalSandboxRule(data, &aux.Domain, &aux); err != nil {
 		return err
 	}
 	*r = SandboxNetworkRequestRule{
-		Domain:   aux.Domain,
-		Path:     aux.Path,
-		When:     aux.When,
-		Access:   aux.Access,
-		Unless:   aux.Unless,
-		Reason:   aux.Reason,
-		YesLasts: aux.YesLasts,
+		Domain:    aux.Domain,
+		Path:      aux.Path,
+		When:      aux.When,
+		Access:    aux.Access,
+		Unless:    aux.Unless,
+		Reason:    aux.Reason,
+		YesLasts:  aux.YesLasts,
+		YesCovers: aux.YesCovers,
 	}
 	return nil
 }

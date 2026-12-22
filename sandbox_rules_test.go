@@ -25,8 +25,9 @@ func TestSandboxSettings_RenamedKeysJSON(t *testing.T) {
 					{Mutations: []string{}},
 					{Domain: []string{"api.github.com"}, Mutations: []string{"addComment"}},
 				},
-				Reason:   "Writes to GitHub. Ask first.",
-				YesLasts: SandboxNetworkYesLastsSession,
+				Reason:    "Writes to GitHub. Ask first.",
+				YesLasts:  SandboxNetworkYesLastsSession,
+				YesCovers: []string{"/graphql/*"},
 			}},
 			Deny: []SandboxNetworkRequestRule{{Domain: []string{"evil.example"}}},
 		},
@@ -70,8 +71,9 @@ func TestSandboxSettings_RenamedKeysJSON(t *testing.T) {
 					map[string]any{"mutations": []any{}},
 					map[string]any{"domain": []any{"api.github.com"}, "mutations": []any{"addComment"}},
 				},
-				"reason":   "Writes to GitHub. Ask first.",
-				"yesLasts": "session",
+				"reason":    "Writes to GitHub. Ask first.",
+				"yesLasts":  "session",
+				"yesCovers": []any{"/graphql/*"},
 			}},
 			"deny": []any{"evil.example"},
 		},
@@ -124,6 +126,22 @@ func TestSandboxRules_UnmarshalSingleValues(t *testing.T) {
 	}
 	if !reflect.DeepEqual(rule, wantRule) {
 		t.Errorf("rule: got %#v, want %#v", rule, wantRule)
+	}
+
+	var covered SandboxNetworkRequestRule
+	if err := json.Unmarshal([]byte(`{"domain":"s3.example.com","path":"/buckets/**","yesCovers":"/buckets/*"}`), &covered); err != nil {
+		t.Fatal(err)
+	}
+	wantCovered := SandboxNetworkRequestRule{Domain: []string{"s3.example.com"}, Path: []string{"/buckets/**"}, YesCovers: []string{"/buckets/*"}}
+	if !reflect.DeepEqual(covered, wantCovered) {
+		t.Errorf("yesCovers: got %#v, want %#v", covered, wantCovered)
+	}
+	data, err := json.Marshal(SandboxNetworkRequestRule{Domain: []string{"a.example"}, YesCovers: []string{"/x/*", "/y/*"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := `{"domain":["a.example"],"yesCovers":["/x/*","/y/*"]}`; string(data) != want {
+		t.Errorf("yesCovers marshal: got %s, want %s", data, want)
 	}
 
 	var deny SandboxFilesystemDenyRule
