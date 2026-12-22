@@ -547,8 +547,10 @@ type SandboxNetworkConfig struct {
 	// AllowWrite. Port of TypeScript SDK v0.3.353.
 	Allow []SandboxNetworkAllowRule `json:"allow,omitempty"`
 	// Ask lists what is refused until you allow it on a prompt: reads and
-	// writes, or with Access SandboxAccessWrite only writes. With
-	// StrictAllowlist or AllowManagedDomainsOnly, or where nobody can be
+	// writes, or with Access SandboxAccessWrite only writes. With Covers
+	// SandboxNetworkCoversEverything, an app on the Agent SDK is asked
+	// through Options.CanUseTool about a domain listed here only as a
+	// whole. With StrictAllowlist or AllowManagedDomainsOnly, or where nobody can be
 	// asked, it stays refused. On macOS, the rules in a
 	// .claude/settings.json that sets network.covers to "everything" count
 	// only while it or another source with that value is in effect, and
