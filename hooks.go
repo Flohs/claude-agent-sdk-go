@@ -390,14 +390,16 @@ type SubagentStopHookInput struct {
 	LastAssistantMessage string `json:"last_assistant_message,omitempty"`
 	// BackgroundTasks lists in-flight background work (running/pending +
 	// backgrounded) registered in the session, as in
-	// [StopHookInput.BackgroundTasks]. Empty when nothing is in flight.
-	// Port of TypeScript SDK v0.3.354 and Python SDK v0.2.202.
-	BackgroundTasks []BackgroundTaskSummary `json:"background_tasks,omitempty"`
+	// [StopHookInput.BackgroundTasks]. A pointer so the struct stays
+	// comparable; nil when Claude Code did not send it. Port of TypeScript
+	// SDK v0.3.354 and Python SDK v0.2.202.
+	BackgroundTasks *[]BackgroundTaskSummary `json:"background_tasks,omitempty"`
 	// SessionCrons lists session-scoped cron tasks (CronCreate,
 	// ScheduleWakeup, /loop) that will wake the session later, as in
-	// [StopHookInput.SessionCrons]. Empty when none are scheduled. Port of
-	// TypeScript SDK v0.3.354 and Python SDK v0.2.202.
-	SessionCrons []SessionCronSummary `json:"session_crons,omitempty"`
+	// [StopHookInput.SessionCrons]. A pointer so the struct stays
+	// comparable; nil when Claude Code did not send it. Port of TypeScript
+	// SDK v0.3.354 and Python SDK v0.2.202.
+	SessionCrons *[]SessionCronSummary `json:"session_crons,omitempty"`
 }
 
 func (*SubagentStopHookInput) hookInputMarker() {}

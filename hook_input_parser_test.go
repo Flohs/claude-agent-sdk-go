@@ -511,13 +511,20 @@ func TestParseHookInput_SubagentStop_OptionalFields(t *testing.T) {
 	if want := []BackgroundTaskSummary{{
 		ID: "task-1", Type: "shell", Status: "running",
 		Description: "running tests", Command: "go test ./...",
-	}}; !reflect.DeepEqual(typed.BackgroundTasks, want) {
+	}}; typed.BackgroundTasks == nil || !reflect.DeepEqual(*typed.BackgroundTasks, want) {
 		t.Errorf("BackgroundTasks = %+v, want %+v", typed.BackgroundTasks, want)
 	}
 	if want := []SessionCronSummary{{
 		ID: "cron-1", Schedule: "*/5 * * * *", Prompt: "check CI",
-	}}; !reflect.DeepEqual(typed.SessionCrons, want) {
+	}}; typed.SessionCrons == nil || !reflect.DeepEqual(*typed.SessionCrons, want) {
 		t.Errorf("SessionCrons = %+v, want %+v", typed.SessionCrons, want)
+	}
+}
+
+func TestSubagentStopHookInput_Comparable(t *testing.T) {
+	a := SubagentStopHookInput{AgentID: "a"}
+	if a != (SubagentStopHookInput{AgentID: "a"}) {
+		t.Error("equal values should compare equal")
 	}
 }
 
@@ -876,8 +883,8 @@ func TestSubagentStopHookInput_JSONRoundTrip(t *testing.T) {
 	if typed.AgentTranscriptPath != "/tmp/agent-42.jsonl" {
 		t.Errorf("AgentTranscriptPath = %q, want %q", typed.AgentTranscriptPath, "/tmp/agent-42.jsonl")
 	}
-	if typed.LastAssistantMessage != "Report." || len(typed.BackgroundTasks) != 1 || typed.BackgroundTasks[0].ID != "t1" ||
-		len(typed.SessionCrons) != 1 || typed.SessionCrons[0].Prompt != "ping" {
+	if typed.LastAssistantMessage != "Report." || typed.BackgroundTasks == nil || len(*typed.BackgroundTasks) != 1 || (*typed.BackgroundTasks)[0].ID != "t1" ||
+		typed.SessionCrons == nil || len(*typed.SessionCrons) != 1 || (*typed.SessionCrons)[0].Prompt != "ping" {
 		t.Errorf("optional fields: got %q %+v %+v", typed.LastAssistantMessage, typed.BackgroundTasks, typed.SessionCrons)
 	}
 }
