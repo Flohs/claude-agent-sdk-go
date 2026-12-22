@@ -75,11 +75,14 @@ func ParseHookInput(input HookInput) (TypedHookInput, error) {
 
 	case HookEventSubagentStop:
 		return &SubagentStopHookInput{
-			BaseHookInput:       base,
-			StopHookActive:      boolField(input, "stop_hook_active"),
-			AgentID:             stringField(input, "agent_id"),
-			AgentTranscriptPath: stringField(input, "agent_transcript_path"),
-			AgentType:           stringField(input, "agent_type"),
+			BaseHookInput:        base,
+			StopHookActive:       boolField(input, "stop_hook_active"),
+			AgentID:              stringField(input, "agent_id"),
+			AgentTranscriptPath:  stringField(input, "agent_transcript_path"),
+			AgentType:            stringField(input, "agent_type"),
+			LastAssistantMessage: stringField(input, "last_assistant_message"),
+			BackgroundTasks:      parseBackgroundTaskSummaries(input, "background_tasks"),
+			SessionCrons:         parseSessionCronSummaries(input, "session_crons"),
 		}, nil
 
 	case HookEventSubagentStart:

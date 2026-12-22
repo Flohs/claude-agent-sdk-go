@@ -469,6 +469,56 @@ func TestParseHookInput_SubagentStop(t *testing.T) {
 	if typed.AgentType != "general-purpose" {
 		t.Errorf("AgentType = %q, want %q", typed.AgentType, "general-purpose")
 	}
+	if typed.LastAssistantMessage != "" || typed.BackgroundTasks != nil || typed.SessionCrons != nil {
+		t.Errorf("optional fields should be empty, got %q %v %v", typed.LastAssistantMessage, typed.BackgroundTasks, typed.SessionCrons)
+	}
+}
+
+func TestParseHookInput_SubagentStop_OptionalFields(t *testing.T) {
+	input := merge(base("SubagentStop"), HookInput{
+		"stop_hook_active":       false,
+		"agent_id":               "agent-42",
+		"agent_transcript_path":  "/tmp/agent-42.jsonl",
+		"agent_type":             "general-purpose",
+		"last_assistant_message": `{"answer":42}`,
+		"background_tasks": []any{
+			map[string]any{
+				"id":          "task-1",
+				"type":        "shell",
+				"status":      "running",
+				"description": "running tests",
+				"command":     "go test ./...",
+			},
+		},
+		"session_crons": []any{
+			map[string]any{
+				"id":        "cron-1",
+				"schedule":  "*/5 * * * *",
+				"recurring": false,
+				"prompt":    "check CI",
+			},
+		},
+	})
+
+	result, err := ParseHookInput(input)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	typed := result.(*SubagentStopHookInput)
+	if typed.LastAssistantMessage != `{"answer":42}` {
+		t.Errorf("LastAssistantMessage = %q", typed.LastAssistantMessage)
+	}
+	if want := []BackgroundTaskSummary{{
+		ID: "task-1", Type: "shell", Status: "running",
+		Description: "running tests", Command: "go test ./...",
+	}}; !reflect.DeepEqual(typed.BackgroundTasks, want) {
+		t.Errorf("BackgroundTasks = %+v, want %+v", typed.BackgroundTasks, want)
+	}
+	if want := []SessionCronSummary{{
+		ID: "cron-1", Schedule: "*/5 * * * *", Prompt: "check CI",
+	}}; !reflect.DeepEqual(typed.SessionCrons, want) {
+		t.Errorf("SessionCrons = %+v, want %+v", typed.SessionCrons, want)
+	}
 }
 
 func TestParseHookInput_SubagentStart(t *testing.T) {
@@ -807,7 +857,10 @@ func TestSubagentStopHookInput_JSONRoundTrip(t *testing.T) {
 		"stop_hook_active": true,
 		"agent_id": "agent-42",
 		"agent_transcript_path": "/tmp/agent-42.jsonl",
-		"agent_type": "general-purpose"
+		"agent_type": "general-purpose",
+		"last_assistant_message": "Report.",
+		"background_tasks": [{"id": "t1", "type": "shell", "status": "running", "description": "build"}],
+		"session_crons": [{"id": "c1", "schedule": "0 * * * *", "recurring": true, "prompt": "ping"}]
 	}`
 
 	var typed SubagentStopHookInput
@@ -822,6 +875,10 @@ func TestSubagentStopHookInput_JSONRoundTrip(t *testing.T) {
 	}
 	if typed.AgentTranscriptPath != "/tmp/agent-42.jsonl" {
 		t.Errorf("AgentTranscriptPath = %q, want %q", typed.AgentTranscriptPath, "/tmp/agent-42.jsonl")
+	}
+	if typed.LastAssistantMessage != "Report." || len(typed.BackgroundTasks) != 1 || typed.BackgroundTasks[0].ID != "t1" ||
+		len(typed.SessionCrons) != 1 || typed.SessionCrons[0].Prompt != "ping" {
+		t.Errorf("optional fields: got %q %+v %+v", typed.LastAssistantMessage, typed.BackgroundTasks, typed.SessionCrons)
 	}
 }
 
