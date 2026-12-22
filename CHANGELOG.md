@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [4.24.0] - 2026-12-22
+
 ### Added
 
 - `SandboxFilesystemConfig.Ask` (`[]SandboxFilesystemAskRule` with `Path`, `Access`, `Reason` and `YesLasts`, plus `SandboxFilesystemYesLasts` with `SandboxFilesystemYesLastsSession`): paths that stay closed to sandboxed commands until you allow them on a prompt, which comes after a command failed on the path and its words or its error name it; elsewhere, on Windows, or where nobody can be asked, the path stays closed. `Access` `SandboxAccessWrite` holds writes only, and a deny beats an ask, which beats an allow. A rule with one path and nothing else is sent as that path alone. When `Options.Sandbox` is merged over a sandbox block in `Options.Settings`, `filesystem.ask` lists are combined, and `Filesystem.Ask` entries without `Access` keep the settings' `filesystem.allowRead` from re-opening their paths, as `Filesystem.Deny` entries do. Port of TypeScript SDK v0.3.354 (found by diffing the npm `sdk.d.ts` and `sdk.mjs` for v0.3.353 → v0.3.355); Python SDK v0.2.202 has no equivalent. ([#1030](https://github.com/Flohs/claude-agent-sdk-go/issues/1030))
