@@ -1101,6 +1101,12 @@ func (t *SubprocessTransport) buildSettingsValue() string {
 // Options.Settings, and buildCommand does not send it as a flag of its own:
 // Claude Code reads only the last --settings flag, so a second one would
 // replace the merged value. Port of Python SDK v0.2.191.
+//
+// Claude Code then gets a settings file's content, not its path, so the
+// file's relative paths are made absolute from its folder (see
+// makeSettingsPathsAbsolute) and the file is protected from sandboxed
+// writes and unapproved edits (see protectSettingsFile). Port of Python SDK
+// v0.2.204.
 func (t *SubprocessTransport) settingsValue() (string, error) {
 	settings := t.options.Settings
 	hasSandbox := t.options.Sandbox != nil
@@ -1119,6 +1125,9 @@ func (t *SubprocessTransport) settingsValue() (string, error) {
 	}
 
 	settingsObj := make(map[string]any)
+	// settingsFile is the resolved path of the settings file, when
+	// Options.Settings names one.
+	var settingsFile string
 
 	if hasSettings {
 		data := []byte(strings.TrimSpace(settings))
@@ -1135,6 +1144,7 @@ func (t *SubprocessTransport) settingsValue() (string, error) {
 				}}
 			}
 			data = bytes.TrimPrefix(fileData, []byte("\xef\xbb\xbf"))
+			settingsFile = resolvedSettingsFile(path)
 		}
 		if err := json.Unmarshal(data, &settingsObj); err != nil {
 			return "", &ConnectionError{SDKError: SDKError{
@@ -1144,6 +1154,15 @@ func (t *SubprocessTransport) settingsValue() (string, error) {
 		if settingsObj == nil {
 			// JSON null: nothing to merge into.
 			settingsObj = make(map[string]any)
+		}
+		if settingsFile != "" {
+			dropAllows, err := sandboxOptionDeniesReads(t.options.Sandbox)
+			if err != nil {
+				return "", &ConnectionError{SDKError: SDKError{
+					Message: fmt.Sprintf("Failed to build settings: %v", err),
+				}}
+			}
+			makeSettingsPathsAbsolute(settingsObj, filepath.Dir(settingsFile), dropAllows)
 		}
 	}
 
@@ -1159,6 +1178,10 @@ func (t *SubprocessTransport) settingsValue() (string, error) {
 
 	if hasWorkflowSizeGuideline {
 		settingsObj["workflowSizeGuideline"] = t.options.WorkflowSizeGuideline
+	}
+
+	if settingsFile != "" {
+		protectSettingsFile(settingsObj, settingsFile, t.options)
 	}
 
 	data, err := json.Marshal(settingsObj)

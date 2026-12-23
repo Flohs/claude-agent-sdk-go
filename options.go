@@ -1235,6 +1235,18 @@ type Options struct {
 	// set (as the CLI reads it), with or without a UTF-8 BOM, and settings
 	// that cannot be read or parsed make Connect fail with a
 	// *ConnectionError instead of being dropped (Python SDK v0.2.181).
+	// Claude Code then gets the file's content, not its path, so the SDK
+	// does for it what it does for a file it reads itself: the file's
+	// relative sandbox.filesystem allowRead, allowWrite, denyRead and
+	// denyWrite paths and sandbox.credentials.files paths, and its
+	// permissions rules Read(/path) and Edit(/path), start from the
+	// file's folder, and those in the allow lists are dropped instead when
+	// Sandbox closes any path to reading (Filesystem.DenyRead, or a
+	// Filesystem.Deny or Filesystem.Ask entry without Access); and the file
+	// is added to sandbox.filesystem.denyWrite and gets an Edit ask rule,
+	// unless PermissionMode, ExtraArgs or the file's
+	// permissions.defaultMode start the session in bypassPermissions mode
+	// (Python SDK v0.2.204).
 	// A relative path that begins with "-" is passed as "./<path>", the same
 	// file, so the CLI cannot read it as an option (Python SDK v0.2.190).
 	Settings string
@@ -1467,7 +1479,8 @@ type Options struct {
 	// wildcard, and is also dropped when that folder contains a denied path,
 	// even one the wildcard cannot match; a trailing "/**" only names the
 	// folder. Paths are compared case-insensitively after expanding a
-	// leading "~"; links are not followed, and wildcards in DenyRead are not
+	// leading "~" to HOME (USERPROFILE on Windows) from Env, else this
+	// process's home folder (Python SDK v0.2.204); links are not followed, and wildcards in DenyRead are not
 	// expanded (TypeScript SDK v0.3.346). ExtraArgs["settings"]
 	// is used in place of an empty Settings and is not sent as a second
 	// --settings flag, which would replace the merged value; the same holds
