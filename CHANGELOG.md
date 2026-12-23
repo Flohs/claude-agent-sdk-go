@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [4.25.0] - 2026-12-23
+
 ### Changed
 
 - When `Options.Sandbox` or `Options.WorkflowSizeGuideline` is merged into a settings file named by `Options.Settings` (or `ExtraArgs["settings"]`), the SDK sends Claude Code the file's content instead of its path, so it now does two things Claude Code did for the file. First, the file's relative `sandbox.filesystem` `allowRead`, `allowWrite`, `denyRead` and `denyWrite` paths, its `sandbox.credentials.files` paths, and its `permissions` `allow`, `ask` and `deny` rules `Read(/path)` and `Edit(/path)` now start from the file's folder. Claude Code would otherwise resolve them from a temporary folder. When `Options.Sandbox` closes any path to reading (`Filesystem.DenyRead`, or a `Filesystem.Deny` or `Filesystem.Ask` entry without `Access`), those entries in the allow lists are dropped instead. Second, the resolved file is added to `sandbox.filesystem.denyWrite` and gets an `Edit(…)` rule in `permissions.ask`. The ask rule is skipped when `Options.PermissionMode`, `ExtraArgs` (`permission-mode`, `dangerously-skip-permissions`) or the file's `permissions.defaultMode` start the session in `bypassPermissions` mode. Inline JSON settings are unchanged. Port of Python SDK v0.2.204 (found by diffing the PyPI sdist for v0.2.202 → v0.2.204), which does this for its `sandbox` option; the Go SDK also does it with `WorkflowSizeGuideline`, which inlines the file the same way. TypeScript SDK v0.3.357 has no equivalent. ([#1045](https://github.com/Flohs/claude-agent-sdk-go/issues/1045))
