@@ -51,6 +51,16 @@ func (m *mockTransport) Close() error {
 	return nil
 }
 
+// sendIfOpen queues msg unless Close has closed the channel, so a test can
+// send while Close may be running without a send on a closed channel.
+func (m *mockTransport) sendIfOpen(msg map[string]any) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if !m.closed {
+		m.messages <- msg
+	}
+}
+
 func (m *mockTransport) IsReady() bool { return true }
 
 func (m *mockTransport) EndInput() error {
@@ -3384,10 +3394,10 @@ func TestQueryCloseDoesNotRaceTheReader(t *testing.T) {
 		_ = q.close()
 		close(done)
 	}()
-	// The mock's channel only closes in Close, which runs after the reader
-	// exits; one more message lets the reader see closed and stop.
+	// One more message lets the reader see closed and stop, unless close
+	// has already cancelled it and closed the mock's channel.
 	time.Sleep(20 * time.Millisecond)
-	mt.messages <- msg
+	mt.sendIfOpen(msg)
 	select {
 	case <-done:
 	case <-time.After(5 * time.Second):
