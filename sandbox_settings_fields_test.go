@@ -99,7 +99,7 @@ func TestSandboxSettings_AllowNewRepositoriesAndManagedExcludedCommandsOnly(t *t
 		t.Errorf("unset fields: got %s, want {}", empty)
 	}
 
-	merged, err := mergeSandboxSettings(map[string]any{"allowNewRepositories": false, "allowManagedExcludedCommandsOnly": true}, &SandboxSettings{AllowNewRepositories: &yes})
+	merged, err := mergeSandboxSettings(map[string]any{"allowNewRepositories": false, "allowManagedExcludedCommandsOnly": true}, &SandboxSettings{AllowNewRepositories: &yes}, "")
 	if err != nil {
 		t.Fatal(err)
 	}

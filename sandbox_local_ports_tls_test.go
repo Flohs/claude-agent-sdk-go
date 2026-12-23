@@ -43,7 +43,7 @@ func TestMergeSandboxSettings_TLSTerminateNewKeysReplacedWhole(t *testing.T) {
 	got, err := mergeSandboxSettings(base, &SandboxSettings{Network: &SandboxNetworkConfig{
 		TLSTerminate:    &SandboxTLSTerminateConfig{CACertPath: "/ca.pem", CAKeyPath: "/ca.key"},
 		AllowLocalPorts: []int{9090},
-	}})
+	}}, "")
 	if err != nil {
 		t.Fatal(err)
 	}

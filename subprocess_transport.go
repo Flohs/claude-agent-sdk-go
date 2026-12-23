@@ -1148,7 +1148,7 @@ func (t *SubprocessTransport) settingsValue() (string, error) {
 	}
 
 	if hasSandbox {
-		merged, err := mergeSandboxSettings(settingsObj["sandbox"], t.options.Sandbox)
+		merged, err := mergeSandboxSettings(settingsObj["sandbox"], t.options.Sandbox, t.sandboxHome())
 		if err != nil {
 			return "", &ConnectionError{SDKError: SDKError{
 				Message: fmt.Sprintf("Failed to build settings: %v", err),
@@ -1319,8 +1319,9 @@ func sandboxDeniedReadPaths(optionFS map[string]any) []any {
 // access), unless
 // sandbox sets Filesystem.AllowRead; see allowReadOutsideDenied. Port of
 // Python SDK v0.2.191 and TypeScript SDK v0.3.341, v0.3.346, v0.3.352,
-// v0.3.353 and v0.3.354.
-func mergeSandboxSettings(base any, sandbox *SandboxSettings) (map[string]any, error) {
+// v0.3.353 and v0.3.354. home is the folder a leading "~" stands for in
+// those paths; see sandboxHome.
+func mergeSandboxSettings(base any, sandbox *SandboxSettings, home string) (map[string]any, error) {
 	data, err := json.Marshal(sandbox)
 	if err != nil {
 		return nil, err
@@ -1371,7 +1372,7 @@ func mergeSandboxSettings(base any, sandbox *SandboxSettings) (map[string]any, e
 		_, setsAllowRead := optionFS["allowRead"]
 		denyRead := sandboxDeniedReadPaths(optionFS)
 		if allowRead, ok := mergedFS["allowRead"].([]any); ok && !setsAllowRead && len(denyRead) > 0 {
-			mergedFS["allowRead"] = allowReadOutsideDenied(allowRead, denyRead)
+			mergedFS["allowRead"] = allowReadOutsideDenied(allowRead, denyRead, home)
 		}
 	}
 
@@ -1410,12 +1411,13 @@ var sandboxTrailingGlobStar = regexp.MustCompile(`[\\/]\*\*$`)
 // and, for an entry with a wildcard, when the folder before the wildcard is
 // inside a denied path or contains one. Entries that are not strings are
 // kept. Links are not followed and wildcards in denyRead are not expanded.
-// Port of TypeScript SDK v0.3.346.
-func allowReadOutsideDenied(allowRead, denyRead []any) []any {
+// A leading "~" stands for home; see normalizeSandboxReadPath. Port of
+// TypeScript SDK v0.3.346 and Python SDK v0.2.204.
+func allowReadOutsideDenied(allowRead, denyRead []any, home string) []any {
 	var denied []string
 	for _, d := range denyRead {
 		if s, ok := d.(string); ok {
-			denied = append(denied, normalizeSandboxReadPath(s))
+			denied = append(denied, normalizeSandboxReadPath(s, home))
 		}
 	}
 	kept := make([]any, 0, len(allowRead))
@@ -1425,7 +1427,7 @@ func allowReadOutsideDenied(allowRead, denyRead []any) []any {
 			kept = append(kept, entry)
 			continue
 		}
-		path := normalizeSandboxReadPath(s)
+		path := normalizeSandboxReadPath(s, home)
 		folder := sandboxReadPathWildcard.ReplaceAllString(path, "")
 		drop := false
 		for _, d := range denied {
@@ -1442,17 +1444,32 @@ func allowReadOutsideDenied(allowRead, denyRead []any) []any {
 }
 
 // normalizeSandboxReadPath prepares a sandbox read path for comparison: it
-// trims spaces, expands a leading "~", turns a trailing "/**" into the
+// trims spaces, expands a leading "~" to home (left as it is when home is
+// empty, so the path counts as relative), turns a trailing "/**" into the
 // folder, cleans the path and lowercases it.
-func normalizeSandboxReadPath(p string) string {
+func normalizeSandboxReadPath(p, home string) string {
 	p = strings.TrimSpace(p)
-	if p == "~" || strings.HasPrefix(p, "~/") || strings.HasPrefix(p, `~\`) {
-		if home, err := os.UserHomeDir(); err == nil {
-			p = home + p[1:]
-		}
+	if home != "" && (p == "~" || strings.HasPrefix(p, "~/") || strings.HasPrefix(p, `~\`)) {
+		p = home + p[1:]
 	}
 	p = sandboxTrailingGlobStar.ReplaceAllString(p, "/")
 	return strings.ToLower(filepath.Clean(p))
+}
+
+// sandboxHome returns the folder Claude Code expands a leading "~" in
+// sandbox paths to: HOME (USERPROFILE on Windows) from Options.Env when it is
+// set, since Claude Code runs with that environment, else this process's
+// home folder, or "" when there is none. Port of Python SDK v0.2.204.
+func (t *SubprocessTransport) sandboxHome() string {
+	key := "HOME"
+	if runtime.GOOS == "windows" {
+		key = "USERPROFILE"
+	}
+	if home := t.options.Env[key]; home != "" {
+		return home
+	}
+	home, _ := os.UserHomeDir()
+	return home
 }
 
 // pathAtOrInside reports whether path is dir or inside it, resolving
