@@ -153,8 +153,13 @@ func TestSandboxMerge_FromSettingsFile(t *testing.T) {
 		Settings: filepath.Join(dir, "s.json"),
 		Sandbox:  &SandboxSettings{Filesystem: &SandboxFilesystemConfig{DenyRead: []string{"~/.aws"}}},
 	})
-	if !reflect.DeepEqual(got["sandbox"], mustJSON(t, `{"filesystem":{"denyRead":["~/.ssh","~/.aws"]}}`)) {
-		t.Errorf("sandbox = %v", got["sandbox"])
+	fs := got["sandbox"].(map[string]any)["filesystem"].(map[string]any)
+	if !reflect.DeepEqual(fs["denyRead"], []any{"~/.ssh", "~/.aws"}) {
+		t.Errorf("denyRead = %v", fs["denyRead"])
+	}
+	// The file itself is protected; see settings_file_test.go.
+	if list, ok := fs["denyWrite"].([]any); !ok || len(list) != 1 {
+		t.Errorf("denyWrite = %v, want the settings file", fs["denyWrite"])
 	}
 }
 
