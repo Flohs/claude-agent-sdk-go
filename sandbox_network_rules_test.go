@@ -108,7 +108,7 @@ func TestMergeSandboxSettings_NetworkRequestRules(t *testing.T) {
 			AskRead:   []SandboxNetworkRestrictionRule{{Path: []string{"a.example"}}, {Path: []string{"e.example"}}},
 			DenyWrite: []SandboxNetworkRestrictionRule{{Path: []string{"f.example"}}},
 			AllowRead: []SandboxNetworkRule{{Path: []string{"g.example"}}},
-		}})
+		}}, "")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -125,7 +125,7 @@ func TestMergeSandboxSettings_NetworkRequestRules(t *testing.T) {
 		got, err := mergeSandboxSettings(base(), &SandboxSettings{Network: &SandboxNetworkConfig{
 			DenyRead:        []SandboxNetworkRestrictionRule{{Path: []string{"h.example"}}},
 			TrustGitOverSsh: []string{"gitlab.com:22"},
-		}})
+		}}, "")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -138,7 +138,7 @@ func TestMergeSandboxSettings_NetworkRequestRules(t *testing.T) {
 		}
 	})
 	t.Run("deniedDomains also drops trustGitOverSsh", func(t *testing.T) {
-		got, err := mergeSandboxSettings(base(), &SandboxSettings{Network: &SandboxNetworkConfig{DeniedDomains: []string{"x.example"}}})
+		got, err := mergeSandboxSettings(base(), &SandboxSettings{Network: &SandboxNetworkConfig{DeniedDomains: []string{"x.example"}}}, "")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -148,7 +148,7 @@ func TestMergeSandboxSettings_NetworkRequestRules(t *testing.T) {
 	})
 	t.Run("other network keys keep bypasses", func(t *testing.T) {
 		yes := true
-		got, err := mergeSandboxSettings(base(), &SandboxSettings{Network: &SandboxNetworkConfig{AllowLocalBinding: &yes}})
+		got, err := mergeSandboxSettings(base(), &SandboxSettings{Network: &SandboxNetworkConfig{AllowLocalBinding: &yes}}, "")
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- When `Options.Sandbox` is merged into `Options.Settings`, a leading `~` in the settings' `filesystem.allowRead` entries and in the option's denied read paths now stands for `HOME` (`USERPROFILE` on Windows) from `Options.Env` when that is set, as it does for Claude Code, which runs with that environment. Before, it always stood for this process's home folder, which could keep an allowRead entry that re-opens a denied path. Without a home folder, `~` is not expanded and the entry is dropped as relative. Port of Python SDK v0.2.204 (found by diffing the PyPI sdist for v0.2.202 → v0.2.204); TypeScript SDK v0.3.357 has no equivalent. ([#1042](https://github.com/Flohs/claude-agent-sdk-go/issues/1042))
+
 ## [4.24.0] - 2026-12-22
 
 ### Added

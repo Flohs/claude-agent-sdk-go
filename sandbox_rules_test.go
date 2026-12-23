@@ -390,7 +390,7 @@ func TestMergeSandboxSettings_RenamedKeys(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := mergeSandboxSettings(tt.base, tt.sandbox)
+			got, err := mergeSandboxSettings(tt.base, tt.sandbox, "")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -404,7 +404,7 @@ func TestMergeSandboxSettings_RenamedKeys(t *testing.T) {
 func TestMergeSandboxSettings_AllowGroupsLeaveBaseUnchanged(t *testing.T) {
 	network := map[string]any{"allow": []any{"open.example"}}
 	base := map[string]any{"network": network}
-	_, err := mergeSandboxSettings(base, &SandboxSettings{Network: &SandboxNetworkConfig{AllowedDomains: []string{"example.com"}}})
+	_, err := mergeSandboxSettings(base, &SandboxSettings{Network: &SandboxNetworkConfig{AllowedDomains: []string{"example.com"}}}, "")
 	if err != nil {
 		t.Fatal(err)
 	}
