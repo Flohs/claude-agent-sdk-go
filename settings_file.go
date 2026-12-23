@@ -138,7 +138,7 @@ func makeSettingsPathsAbsolute(settings map[string]any, folder string, dropAllow
 			changed := field.absolute(entry)
 			if !isString || changed.(string) == s {
 				out = append(out, entry)
-			} else if !(dropAllows && isAllow) {
+			} else if !dropAllows || !isAllow {
 				out = append(out, changed)
 			}
 		}
